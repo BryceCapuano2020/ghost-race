@@ -1,4 +1,4 @@
-# ghost-race
+# u vs. u
 
 Race your past self. Two or more runs of the same route, played back as a chase
 on a full-screen 3D satellite map. For a build night demo, maybe a LinkedIn post and a public repo.

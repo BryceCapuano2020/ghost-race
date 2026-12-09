@@ -1,4 +1,4 @@
-# ghost-race
+# u vs. u
 
 Race your past self. Give it GPX files of runs on the same course. It plays them back together on a 3D satellite map, with a live gap to your past runs. The newest run is you.
 

@@ -1,0 +1,9 @@
+# u vs. u
+
+Make GPX files of my runs so I can race them in u vs. u. Use the Strava connector.
+
+1. Find my runs of the route or race I name. Confirm the list with me.
+2. For each run, get the start time and the time, location, altitude and heart_rate streams.
+3. Write one GPX 1.1 file per run. Each trkpt needs lat, lon and an ISO 8601 time (start time plus the time stream). Add ele, and gpxtpx:hr when there is heart rate.
+4. Build the files with code. Do not retype points by hand.
+5. Give me the files. Do not upload them anywhere.

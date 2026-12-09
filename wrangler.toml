@@ -1,0 +1,5 @@
+name = "u-vs-u"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "out/site"

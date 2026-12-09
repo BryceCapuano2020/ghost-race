@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>u vs. u</title>
+<style>
+:root{--coral:#ff6b57;--ink:#0a0e14;--card:#141a23;--line:rgba(255,255,255,.12);--dim:#98a4b3}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;background:var(--ink);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+main{width:min(980px,100%);display:grid;gap:18px;text-align:center}
+h1{font-size:52px;letter-spacing:-.03em}
+.dim{color:var(--dim)}
+.label{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+#paths{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card,#drop{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card{display:flex;flex-direction:column;gap:14px;align-items:center}
+#steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}
+figure svg{width:100%;height:auto;display:block}
+figcaption{margin-top:6px;font-size:14px;font-weight:600}
+.art{flex:1;display:flex;align-items:center}
+button{font:700 16px inherit;font-family:inherit;border:0;border-radius:12px;padding:13px 24px;cursor:pointer;background:var(--coral);color:#fff}
+button.quiet{background:transparent;border:1px solid var(--line)}
+#drop{display:block;border:2px dashed rgba(255,255,255,.28);padding:34px;font-size:22px;font-weight:700;cursor:pointer}
+#drop.over{border-color:var(--coral);background:rgba(255,107,87,.12)}
+#files{display:none}
+#problem{color:var(--coral);white-space:pre-line}
+details{color:var(--dim);font-size:14px}
+summary{cursor:pointer}
+#phone{display:none}
+#race{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--ink)}
+#skipped{position:fixed;left:50%;bottom:50%;transform:translateX(-50%);z-index:2;background:var(--card);border-radius:12px;padding:12px 18px;white-space:pre-line;font-size:14px}
+[hidden]{display:none!important}
+@media (max-width:760px),(pointer:coarse) and (max-height:500px){
+  #paths,#drop,#problem,details{display:none}
+  #phone{display:block}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>u vs. u</h1>
+  <p id="phone" class="dim">Open this on a laptop to race your own runs</p>
+  <div id="paths">
+    <section class="card">
+      <div class="label">Export</div>
+      <div id="steps">
+        <figure><svg viewBox="0 0 120 90" aria-hidden="true"><rect width="120" height="90" rx="8" fill="#0a0e14"/><rect x="8" y="8" width="50" height="6" rx="3" fill="#4b5666"/><rect x="8" y="22" width="104" height="60" rx="5" fill="#1f2a37"/><path d="M20 70C34 30 52 62 66 44S92 30 102 54" fill="none" stroke="#ff6b57" stroke-width="3" stroke-linecap="round"/></svg><figcaption>Open a run</figcaption></figure>
+        <figure><svg viewBox="0 0 120 90" aria-hidden="true"><rect width="120" height="90" rx="8" fill="#0a0e14"/><circle cx="22" cy="18" r="11" fill="#1f2a37" stroke="#ff6b57" stroke-width="2"/><g fill="#fff"><circle cx="17" cy="18" r="1.8"/><circle cx="22" cy="18" r="1.8"/><circle cx="27" cy="18" r="1.8"/></g><rect x="14" y="34" width="92" height="48" rx="5" fill="#1f2a37"/><rect x="22" y="41" width="48" height="5" rx="2.5" fill="#4b5666"/><rect x="18" y="52" width="84" height="15" rx="3" fill="#ff6b57"/><text x="24" y="63" font-size="9" font-weight="700" fill="#fff">Export GPX</text><rect x="22" y="72" width="40" height="5" rx="2.5" fill="#4b5666"/></svg><figcaption>⋯ then Export GPX</figcaption></figure>
+        <figure><svg viewBox="0 0 120 90" aria-hidden="true"><rect width="120" height="90" rx="8" fill="#0a0e14"/><rect x="14" y="46" width="92" height="36" rx="7" fill="none" stroke="#98a4b3" stroke-width="2" stroke-dasharray="5 4"/><g fill="#1f2a37" stroke="#fff" stroke-width="1.5"><path d="M34 14h18l7 7v26H34z"/><path d="M62 20h18l7 7v26H62z"/></g><path d="M46 28v16m-6-6 6 6 6-6M74 34v16m-6-6 6 6 6-6" fill="none" stroke="#ff6b57" stroke-width="2.5"/></svg><figcaption>Drop files</figcaption></figure>
+      </div>
+    </section>
+    <section class="card">
+      <div class="label">Or ask Claude</div>
+      <div class="art"><svg width="220" viewBox="0 0 220 90" aria-hidden="true"><rect x="4" y="8" width="150" height="30" rx="15" fill="#1f2a37"/><rect x="20" y="20" width="110" height="6" rx="3" fill="#4b5666"/><rect x="66" y="50" width="150" height="34" rx="17" fill="#2a2330" stroke="#ff6b57"/><g fill="#1f2a37" stroke="#fff" stroke-width="1.5"><path d="M92 57h11l5 5v15H92z"/><path d="M120 57h11l5 5v15h-16z"/><path d="M148 57h11l5 5v15h-16z"/></g></svg></div>
+      <button id="copy">Copy prompt</button>
+    </section>
+  </div>
+  <label id="drop">Drop 2+ GPX files<input id="files" type="file" accept=".gpx" multiple></label>
+  <p id="problem" role="alert"></p>
+  <div><button id="demo" class="quiet" hidden>Watch mine</button></div>
+  <details><summary>Details</summary><p>Your files never leave the browser, the map only covers the US, and asking Claude needs a Strava subscription with the connector turned on</p></details>
+</main>
+<iframe id="race" title="Race" allow="fullscreen" hidden></iframe>
+<div id="skipped" hidden></div>
+<script type="module">
+import { raceFiles } from "./drop.js";
+
+const $ = id => document.getElementById(id);
+const frame = $("race");
+const template = fetch("./page.html").then(r => r.text());
+const prompt = fetch("./llms.txt").then(r => r.text());
+let promptText = "";
+prompt.then(text => promptText = text);
+
+function show(attribute, value) {
+  frame.removeAttribute("src");
+  frame.removeAttribute("srcdoc");
+  frame[attribute] = value;
+  frame.hidden = false;
+  frame.onload = () => frame.contentWindow.focus();
+}
+
+async function race(fileList) {
+  $("problem").textContent = "";
+  try {
+    const files = await Promise.all([...fileList].map(async file => ({ name: file.name, text: await file.text() })));
+    const { html, skipped } = raceFiles(files, await template);
+    show("srcdoc", html);
+    $("skipped").textContent = skipped.join("\n");
+    $("skipped").hidden = !skipped.length;
+    setTimeout(() => $("skipped").hidden = true, 8000);
+  } catch (error) {
+    $("problem").textContent = error.message;
+  }
+}
+
+$("files").onchange = e => { race(e.target.files); e.target.value = ""; };
+for (const type of ["dragover", "drop"]) addEventListener(type, e => {
+  e.preventDefault();
+  $("drop").classList.toggle("over", type === "dragover");
+  if (type === "drop") race(e.dataTransfer.files);
+});
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText(promptText);
+  $("copy").textContent = "Copied";
+  setTimeout(() => $("copy").textContent = "Copy prompt", 1500);
+};
+$("demo").onclick = () => show("src", "./demo.html");
+fetch("./demo.html", { method: "HEAD" }).then(r => $("demo").hidden = !r.ok);
+addEventListener("message", e => {
+  if (e.source !== frame.contentWindow || e.data !== "new-race") return;
+  frame.hidden = true;
+  frame.removeAttribute("srcdoc");
+  frame.src = "about:blank";
+  $("skipped").hidden = true;
+});
+</script>
+</body>
+</html>

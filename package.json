@@ -8,7 +8,8 @@
   "scripts": {
     "race": "node --experimental-strip-types src/cli.ts",
     "test": "node --experimental-strip-types --test test/*.test.ts",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "site": "node --experimental-strip-types src/site.ts"
   },
   "devDependencies": {
     "@types/node": "^22",
