@@ -15,6 +15,7 @@ One file, `out/race.html`. Open it in a browser with wifi. No server, no keys. L
 - Toggles: elevation strip (on by default), live pace, years as labels, heart rate (off by default).
 - Heart rate is hidden when either file has none.
 - Finish: the clock runs until both finish, the camera pulls back to the whole course, and the final margin shows large.
+- Distance is in miles and pace is per mile.
 - Figures sit label over number, like Strava or Garmin. Never inside a sentence.
 
 ## More than two runs

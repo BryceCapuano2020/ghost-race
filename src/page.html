@@ -63,7 +63,7 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
 <div id="hud" class="panel">
   <div><div class="label">Gap</div><div class="big" id="gap"></div><div class="label sub" id="side"></div></div>
   <div><div class="label">Time</div><div class="big" id="time"></div></div>
-  <div><div class="label">Distance</div><div class="big" id="distance"></div><div class="label sub">km</div></div>
+  <div><div class="label">Distance</div><div class="big" id="distance"></div><div class="label sub">mi</div></div>
 </div>
 <div id="stats" class="panel table" hidden></div>
 <div id="toggles" class="panel">
@@ -86,6 +86,7 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
 </div>
 <script>
 const race = /*RACE*/null;
+const metresPerMile = 1609.344;
 
 if (!window.maplibregl) {
   document.body.innerHTML = '<p class="offline">Map did not load. Check the connection and reload.</p>';
@@ -282,8 +283,8 @@ const inRaceOrder = () => [...runners].sort((a, b) => Math.min(finishTime(a), st
 function pace(points) {
   const t = Math.min(state.t, points.at(-1).t), since = Math.max(0, t - 30);
   const metres = valueAt(points, 't', t, 'd') - valueAt(points, 't', since, 'd');
-  const perKm = (t - since) / metres * 1000;
-  return metres > 10 && perKm < 1800 ? clock(perKm) : '--';
+  const perMile = (t - since) / metres * metresPerMile;
+  return metres > 10 && perMile < 2900 ? clock(perMile) : '--';
 }
 
 function heartRate(points) {
@@ -298,7 +299,7 @@ let columns = [];
 function buildStats() {
   columns = [];
   if (multi) columns.push(['Gap', (cell, runner) => runner === you ? write(cell, '') : showCell(cell, gapToYou(runner))]);
-  if ($('showPace').classList.contains('on')) columns.push(['Pace /km', (cell, runner) => write(cell, pace(runner.points))]);
+  if ($('showPace').classList.contains('on')) columns.push(['Pace /mi', (cell, runner) => write(cell, pace(runner.points))]);
   if (hasHr && $('showHr').classList.contains('on')) columns.push(['Heart', (cell, runner) => write(cell, heartRate(runner.points))]);
   $('stats').innerHTML = row(['<span></span>', ...columns.map(c => `<span class="label">${c[0]}</span>`)])
     + runners.map(runner => row([who(runner), ...columns.map(() => '<span class="value"></span>')])).join('');
@@ -337,7 +338,7 @@ function draw() {
   declutter();
   showGap('gap', 'side', gapToYou(fastest), multi && fastest.year);
   write($('time'), clock(state.t));
-  write($('distance'), (you.distance / 1000).toFixed(2));
+  write($('distance'), (you.distance / metresPerMile).toFixed(2));
   $('scrub').value = state.t;
   inRaceOrder().forEach((runner, i) => {
     runner.row.style.order = i;

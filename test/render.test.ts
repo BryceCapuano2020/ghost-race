@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderPage } from "../src/render.ts";
@@ -11,4 +12,9 @@ test("inlines the race into the template", () => {
 
 test("refuses a template without the slot", () => {
   assert.throws(() => renderPage("<html>", race));
+});
+
+test("the page shows miles", async () => {
+  const page = await readFile(new URL("../src/page.html", import.meta.url), "utf8");
+  assert.doesNotMatch(page, /\bkm\b|perKm/i);
 });
