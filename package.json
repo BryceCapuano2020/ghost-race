@@ -2,14 +2,13 @@
   "name": "ghost-race",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22.6" },
-  "scripts": {
-    "race": "node --experimental-strip-types --env-file-if-exists=.env src/cli.ts",
-    "test": "node --experimental-strip-types --test test/",
-    "typecheck": "tsc"
+  "engines": {
+    "node": ">=22.6"
   },
-  "dependencies": {
-    "@anthropic-ai/sdk": "latest"
+  "scripts": {
+    "race": "node --experimental-strip-types src/cli.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "typecheck": "tsc"
   },
   "devDependencies": {
     "@types/node": "^22",

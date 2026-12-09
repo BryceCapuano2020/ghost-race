@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ghost race</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<style>
+:root{--now:#ff6b57;--past:#c3cad3;--gain:#19e6ff;--loss:#ff2f92;--glass:rgba(10,14,20,.74)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body,#map{width:100%;height:100%;overflow:hidden}
+body{font:14px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;background:#0a0e14;font-variant-numeric:tabular-nums}
+#map{position:absolute;inset:0}
+.panel{position:absolute;z-index:5;background:var(--glass);border:1px solid rgba(255,255,255,.12);border-radius:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.label{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#98a4b3}
+#hud{top:18px;left:50%;transform:translateX(-50%);display:flex;padding:14px 8px 12px;text-align:center}
+#hud>div{width:210px}
+#hud>div+div{border-left:1px solid rgba(255,255,255,.12)}
+.big{font-size:56px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.sub{height:16px}
+.ahead{color:var(--gain)}.behind{color:var(--loss)}
+#toggles{top:18px;right:18px;display:flex;flex-direction:column;gap:4px;padding:8px}
+button{font:600 13px/1 inherit;font-family:inherit;color:#fff;background:transparent;border:0;border-radius:9px;padding:9px 12px;cursor:pointer}
+button:hover{background:rgba(255,255,255,.1)}
+button.on{background:rgba(255,255,255,.92);color:#0a0e14}
+#stats{left:18px;top:18px;padding:14px 18px;display:grid;grid-template-columns:auto auto auto;gap:6px 22px;align-items:center}
+#stats .value{font-size:28px;font-weight:700}
+.who{display:flex;align-items:center;gap:8px;font-weight:700}
+.who i{width:12px;height:12px;border-radius:50%;background:var(--now)}
+.who.ghost i{background:var(--past)}
+#bottom{left:18px;right:18px;bottom:30px;padding:12px 16px}
+#elevation{position:relative;height:84px;margin:0 8px 10px}
+#elevation svg{display:block;width:100%;height:100%}
+#elevation b{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid #fff;background:var(--now)}
+#elevation b.ghost{background:var(--past);opacity:.85}
+#controls{display:flex;align-items:center;gap:8px}
+#play{width:44px;height:44px;border-radius:50%;background:var(--now);font-size:17px;padding:0}
+#play:hover{background:#ff8575}
+#scrub{flex:1;accent-color:var(--now);margin:0 10px;cursor:pointer}
+#key{display:flex;align-items:center;gap:8px}
+#key i{width:70px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--loss),#fff,var(--gain))}
+#finish{left:18px;top:130px;padding:14px 32px;text-align:center;animation:rise .7s ease-out}
+#finish .value{font-size:104px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+@keyframes rise{from{opacity:0;margin-top:24px}}
+.dot{z-index:2}
+.dot i{display:block;width:22px;height:22px;border-radius:50%;background:var(--now);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,107,87,.35),0 3px 10px rgba(0,0,0,.6)}
+.dot span{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);padding:4px 9px;border-radius:7px;background:var(--now);font-weight:700;white-space:nowrap}
+.dot.ghost{z-index:1}
+.dot.ghost i{background:rgba(195,202,211,.82);box-shadow:0 0 0 6px rgba(195,202,211,.3),0 3px 10px rgba(0,0,0,.6)}
+.dot.ghost span{bottom:auto;top:30px;background:var(--past);color:#0a0e14}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud" class="panel">
+  <div><div class="label">Gap</div><div class="big" id="gap"></div><div class="label sub" id="side"></div></div>
+  <div><div class="label">Time</div><div class="big" id="time"></div></div>
+  <div><div class="label">Distance</div><div class="big" id="distance"></div><div class="label sub">km</div></div>
+</div>
+<div id="stats" class="panel" hidden></div>
+<div id="toggles" class="panel">
+  <button id="camera"></button>
+  <button id="showElevation" class="on">Elevation</button>
+  <button id="showPace">Pace</button>
+  <button id="showYears">Years</button>
+  <button id="showHr">Heart rate</button>
+</div>
+<div id="finish" class="panel" hidden><div class="label">Final margin</div><div class="value" id="margin"></div><div class="label" id="marginSide"></div></div>
+<div id="bottom" class="panel">
+  <div id="elevation"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="area" fill="rgba(255,255,255,.16)"/><path id="ridge" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><b class="ghost"></b><b></b></div>
+  <div id="controls">
+    <button id="play" aria-label="Play or pause"></button>
+    <button data-speed="30">30x</button><button data-speed="60" class="on">60x</button><button data-speed="120">120x</button>
+    <input id="scrub" type="range" min="0" step="0.1" value="0" aria-label="Time">
+    <div id="key" class="label">Lost<i></i>Gained</div>
+  </div>
+</div>
+<script>
+const race = /*RACE*/null;
+
+const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const mix = (a, b, u) => a + (b - a) * u;
+const turn = (a, b) => ((b - a) % 360 + 540) % 360 - 180;
+
+function along(list, key, x) {
+  let lo = 0, hi = list.length - 1;
+  if (x <= list[lo][key]) return [list[lo], list[lo], 0];
+  if (x >= list[hi][key]) return [list[hi], list[hi], 0];
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid][key] <= x) lo = mid; else hi = mid;
+  }
+  return [list[lo], list[hi], (x - list[lo][key]) / (list[hi][key] - list[lo][key] || 1)];
+}
+const read = (list, key, x, field) => {
+  const [a, b, u] = along(list, key, x);
+  return mix(a[field], b[field], u);
+};
+const place = (list, key, x) => [read(list, key, x, 'lon'), read(list, key, x, 'lat')];
+
+const runs = [race.now.points, race.past.points];
+const course = runs[0];
+const startD = course[0].d;
+const endD = course.at(-1).d;
+const endT = Math.max(...runs.map(p => p.at(-1).t));
+const hasHr = runs.every(p => p.some(q => q.hr != null));
+const gapAt = d => read(race.gaps, 'd', d, 's');
+
+const smooth = course.map((p, i) => {
+  const near = course.slice(Math.max(0, i - 6), i + 7);
+  const mean = f => near.reduce((s, q) => s + q[f], 0) / near.length;
+  return { d: p.d, lon: mean('lon'), lat: mean('lat') };
+});
+
+function routeGradient() {
+  const rate = d => {
+    const a = Math.max(startD, d - 120), b = Math.min(endD, d + 120);
+    return (gapAt(b) - gapAt(a)) / (b - a || 1);
+  };
+  const rates = Array.from({ length: 241 }, (_, i) => rate(mix(startD, endD, i / 240)));
+  const sorted = rates.map(Math.abs).sort((a, b) => a - b);
+  const full = sorted[Math.floor(sorted.length * .92)] || 1;
+  const color = r => {
+    const u = Math.pow(clamp(Math.abs(r) / full, 0, 1), .7);
+    const end = r > 0 ? [25, 230, 255] : [255, 47, 146];
+    return `rgb(${end.map(c => Math.round(mix(255, c, u)))})`;
+  };
+  return ['interpolate', ['linear'], ['line-progress'], ...rates.flatMap((r, i) => [i / 240, color(r)])];
+}
+
+const lons = course.map(p => p.lon), lats = course.map(p => p.lat);
+const box = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+const middle = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+const metresPerLon = 111320 * Math.cos(middle[1] * Math.PI / 180);
+const span = Math.hypot((box[2] - box[0]) * metresPerLon, (box[3] - box[1]) * 111320) || 500;
+
+const heading = d => {
+  const a = place(smooth, 'd', Math.min(d - 80, endD - 300)), b = place(smooth, 'd', Math.max(d + 260, startD + 260));
+  return Math.atan2((b[0] - a[0]) * metresPerLon, (b[1] - a[1]) * 111320) * 180 / Math.PI;
+};
+
+const dem = { type: 'raster-dem', tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'], encoding: 'terrarium', tileSize: 256, maxzoom: 15, attribution: 'Terrain: Mapzen, AWS Terrain Tiles, 3DEP courtesy USGS' };
+const lineLayout = { 'line-cap': 'round', 'line-join': 'round' };
+const map = new maplibregl.Map({
+  container: 'map',
+  interactive: false,
+  attributionControl: false,
+  maxPitch: 75,
+  center: place(smooth, 'd', startD),
+  zoom: 17,
+  pitch: 66,
+  bearing: heading(startD),
+  style: {
+    version: 8,
+    sources: {
+      imagery: { type: 'raster', tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16, attribution: 'Imagery: USGS The National Map' },
+      dem,
+      route: { type: 'geojson', lineMetrics: true, data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: course.map(p => [p.lon, p.lat]) } } }
+    },
+    layers: [
+      { id: 'imagery', type: 'raster', source: 'imagery', paint: { 'raster-saturation': -.1 } },
+      { id: 'casing', type: 'line', source: 'route', layout: lineLayout, paint: { 'line-color': '#0a0e14', 'line-width': 11, 'line-opacity': .75 } },
+      { id: 'route', type: 'line', source: 'route', layout: lineLayout, paint: { 'line-width': 6, 'line-gradient': routeGradient() } }
+    ],
+    terrain: { source: 'dem', exaggeration: 1.35 },
+    sky: { 'sky-color': '#5f95d6', 'horizon-color': '#dbe7f3', 'fog-color': '#b9c8d8', 'sky-horizon-blend': .6, 'horizon-fog-blend': .7, 'fog-ground-blend': .55, 'atmosphere-blend': 0 }
+  }
+});
+map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-right');
+
+const markers = ['ghost', ''].map(kind => {
+  const element = document.createElement('div');
+  element.className = 'dot ' + kind;
+  element.innerHTML = '<i></i><span></span>';
+  return new maplibregl.Marker({ element, opacityWhenCovered: '1', subpixelPositioning: true })
+    .setLngLat(place(course, 'd', startD)).addTo(map);
+}).reverse();
+
+const lowest = Math.min(...course.map(p => p.ele));
+const relief = Math.max(30, Math.max(...course.map(p => p.ele)) - lowest);
+const percentX = d => clamp((d - startD) / (endD - startD), 0, 1) * 100;
+const heightY = ele => 92 - (ele - lowest) / relief * 82;
+const ridge = course.map((p, i) => `${i ? 'L' : 'M'}${(percentX(p.d) * 10).toFixed(1)} ${heightY(p.ele).toFixed(1)}`).join('');
+$('ridge').setAttribute('d', ridge);
+$('area').setAttribute('d', ridge + 'L1000 100L0 100Z');
+const strip = [...$('elevation').querySelectorAll('b')].reverse();
+
+const state = { t: 0, playing: false, speed: 60, view: 'chase', viewBeforeFinish: 'chase', finished: false, years: false, frame: 0, last: 0, bearing: heading(startD), zoom: 17.5, orbit: 0, from: null, blend: 1 };
+const name = i => state.years ? String([race.now, race.past][i].year) : ['Now', 'Past'][i];
+
+const clock = s => {
+  s = Math.floor(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+};
+function showGap(value, label, seconds) {
+  const s = Math.round(seconds);
+  $(value).textContent = (s > 0 ? '+' : s < 0 ? '-' : '') + clock(Math.abs(s));
+  $(label).textContent = s > 0 ? 'ahead' : s < 0 ? 'behind' : 'level';
+  $(value).className = (value === 'gap' ? 'big ' : 'value ') + (s > 0 ? 'ahead' : s < 0 ? 'behind' : '');
+}
+
+function pace(points) {
+  const t = Math.min(state.t, points.at(-1).t), since = Math.max(0, t - 30);
+  const metres = read(points, 't', t, 'd') - read(points, 't', since, 'd');
+  const perKm = (t - since) / metres * 1000;
+  return metres > 10 && perKm < 1800 ? clock(perKm) : '--';
+}
+
+let statCells = [];
+function buildStats() {
+  const columns = [];
+  if ($('showPace').classList.contains('on')) columns.push(['Pace /km', pace]);
+  if (hasHr && $('showHr').classList.contains('on')) columns.push(['Heart rate', points => {
+    const [a, b, u] = along(points, 't', state.t);
+    return a.hr != null && b.hr != null ? Math.round(mix(a.hr, b.hr, u)) : '--';
+  }]);
+  $('stats').hidden = !columns.length;
+  $('stats').style.gridTemplateColumns = `repeat(${columns.length + 1},auto)`;
+  $('stats').innerHTML = '<span></span>' + columns.map(c => `<span class="label">${c[0]}</span>`).join('')
+    + runs.map((_, i) => `<span class="who ${i ? 'ghost' : ''}"><i></i>${name(i)}</span>` + columns.map(() => '<span class="value"></span>').join('')).join('');
+  const cells = [...$('stats').querySelectorAll('.value')];
+  statCells = runs.flatMap((points, i) => columns.map((c, j) => [cells[i * columns.length + j], () => c[1](points)]));
+}
+
+function draw() {
+  const distances = runs.map(points => read(points, 't', state.t, 'd'));
+  runs.forEach((points, i) => {
+    markers[i].setLngLat(place(points, 't', state.t));
+    strip[i].style.left = percentX(distances[i]) + '%';
+    strip[i].style.top = heightY(read(course, 'd', distances[i], 'ele')) + '%';
+  });
+  showGap('gap', 'side', gapAt(Math.min(...distances)));
+  $('time').textContent = clock(state.t);
+  $('distance').textContent = (distances[0] / 1000).toFixed(2);
+  $('scrub').value = state.t;
+  for (const [cell, value] of statCells) cell.textContent = value();
+  return distances;
+}
+
+function target(distances, dt, snap) {
+  if (state.view === 'orbit') {
+    state.orbit += dt * 5;
+    const size = map.getContainer().clientHeight * .6;
+    return { center: middle, zoom: clamp(Math.log2(78271.5 * Math.cos(middle[1] * Math.PI / 180) * size / span), 10, 17), pitch: 52, bearing: state.orbit };
+  }
+  const apart = Math.abs(distances[0] - distances[1]);
+  const wantedZoom = clamp(17.5 - Math.log2(1 + apart / 70), 13, 17.5);
+  const wantedBearing = heading(distances[0]);
+  state.zoom = snap ? wantedZoom : mix(state.zoom, wantedZoom, 1 - Math.exp(-dt * 1.5));
+  state.bearing += turn(state.bearing, wantedBearing) * (snap ? 1 : 1 - Math.exp(-dt * 1.2));
+  const ahead = place(smooth, 'd', distances[0] + 50), ghost = place(smooth, 'd', distances[1]);
+  return { center: [mix(ahead[0], ghost[0], .35), mix(ahead[1], ghost[1], .35)], zoom: state.zoom, pitch: 66, bearing: state.bearing };
+}
+
+function aim(distances, dt, snap) {
+  let camera = target(distances, dt, snap);
+  if (state.from && state.blend < 1) {
+    state.blend = Math.min(1, state.blend + dt / 1.8);
+    const u = state.blend * state.blend * (3 - 2 * state.blend), a = state.from;
+    camera = {
+      center: [mix(a.center[0], camera.center[0], u), mix(a.center[1], camera.center[1], u)],
+      zoom: mix(a.zoom, camera.zoom, u),
+      pitch: mix(a.pitch, camera.pitch, u),
+      bearing: a.bearing + turn(a.bearing, camera.bearing) * u
+    };
+  }
+  map.jumpTo(camera);
+}
+
+function setView(view) {
+  const c = map.getCenter();
+  state.from = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+  state.blend = 0;
+  state.view = view;
+  if (view === 'orbit') state.orbit = map.getBearing();
+  else state.bearing = heading(read(course, 't', state.t, 'd'));
+  $('camera').textContent = view === 'chase' ? 'Overview (C)' : 'Chase (C)';
+  wake();
+}
+
+function setTime(t) {
+  state.t = clamp(t, 0, endT);
+  const finished = state.t >= endT;
+  if (finished === state.finished) return;
+  state.finished = finished;
+  $('finish').hidden = !finished;
+  if (finished) {
+    state.viewBeforeFinish = state.view;
+    showGap('margin', 'marginSide', race.gaps.at(-1).s);
+    setView('orbit');
+  } else setView(state.viewBeforeFinish);
+  showPlay();
+}
+
+function showPlay() {
+  $('play').textContent = state.finished ? '↻' : state.playing ? '❚❚' : '▶';
+}
+
+function wake() {
+  if (state.frame) return;
+  state.last = performance.now();
+  state.frame = requestAnimationFrame(tick);
+}
+
+function tick(now) {
+  const dt = clamp((now - state.last) / 1000, 0, .05);
+  state.last = now;
+  state.frame = 0;
+  if (state.playing) setTime(state.t + dt * state.speed);
+  aim(draw(), dt, false);
+  if ((state.playing || state.blend < 1) && !state.frame) state.frame = requestAnimationFrame(tick);
+}
+
+function toggle() {
+  if (state.finished) {
+    setTime(0);
+    state.playing = true;
+  } else state.playing = !state.playing;
+  showPlay();
+  wake();
+}
+
+function seek(t) {
+  setTime(t);
+  state.blend = 1;
+  aim(draw(), 0, true);
+}
+
+function relabel() {
+  markers.forEach((marker, i) => marker.getElement().querySelector('span').textContent = name(i));
+  buildStats();
+  draw();
+}
+
+const flip = (id, then) => $(id).onclick = () => then($(id).classList.toggle('on'));
+flip('showElevation', on => $('elevation').hidden = !on);
+flip('showPace', relabel);
+flip('showHr', relabel);
+flip('showYears', on => { state.years = on; relabel(); });
+$('showHr').hidden = !hasHr;
+$('camera').onclick = () => setView(state.view === 'chase' ? 'orbit' : 'chase');
+$('play').onclick = toggle;
+$('scrub').max = endT;
+$('scrub').oninput = e => seek(Number(e.target.value));
+for (const button of document.querySelectorAll('[data-speed]')) button.onclick = () => {
+  state.speed = Number(button.dataset.speed);
+  document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('on', b === button));
+};
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) toggle(); }
+  if (e.code === 'KeyC' && !e.repeat) $('camera').click();
+});
+addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); });
+addEventListener('resize', () => { map.resize(); aim(draw(), 0, true); });
+
+$('camera').textContent = 'Overview (C)';
+showPlay();
+relabel();
+aim(draw(), 0, true);
+</script>
+</body>
+</html>
