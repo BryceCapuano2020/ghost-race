@@ -58,7 +58,8 @@ Pure files import nothing from fs or the network. The CLI only reads, calls and 
 
 ## Getting the runs
 
-- Strava activity page, then the menu, then Export GPX. Put the files in `data/` (gitignored).
+- Ask Claude to pull activity streams with the Strava connector and write them as GPX into `data/` (gitignored).
+- A Strava GPX export works too.
 - To find a pair, ask Claude with the Strava connector for a close finish on the same route, about a year apart.
 - No Strava OAuth in this app.
 
