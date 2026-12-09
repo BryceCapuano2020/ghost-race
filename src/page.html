@@ -280,8 +280,11 @@ function showCell(cell, seconds) {
 const gapToYou = ghost => gapAt(ghost, Math.min(you.distance, ghost.distance));
 const inRaceOrder = () => [...runners].sort((a, b) => Math.min(finishTime(a), state.t) - Math.min(finishTime(b), state.t) || b.distance - a.distance);
 
+const paceWindowS = 120, paceRefreshesPerSecond = 2;
+
 function pace(points) {
-  const t = Math.min(state.t, points.at(-1).t), since = Math.max(0, t - 30);
+  const step = state.speed / paceRefreshesPerSecond;
+  const t = Math.min(Math.floor(state.t / step) * step, points.at(-1).t), since = Math.max(0, t - paceWindowS);
   const metres = valueAt(points, 't', t, 'd') - valueAt(points, 't', since, 'd');
   const perMile = (t - since) / metres * metresPerMile;
   return metres > 10 && perMile < 2900 ? clock(perMile) : '--';
