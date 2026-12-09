@@ -10,6 +10,14 @@ test("inlines the race into the template", () => {
   assert.equal(renderPage("const race = /*RACE*/null;", race), `const race = ${JSON.stringify(race)};`);
 });
 
+test("rounds the inlined numbers", () => {
+  const point = { t: 1.26, d: 2.34, lat: 10.12345678, lon: -10.98765432, ele: 5.55001, hr: 140 };
+  const html = renderPage("/*RACE*/null", { you: { year: 2001, points: [point] }, ghosts: [{ year: 2000, points: [], gaps: [{ d: 0.04, s: -3.16 }] }] });
+  const { you, ghosts } = JSON.parse(html);
+  assert.deepEqual(you.points[0], { t: 1.3, d: 2.3, lat: 10.123457, lon: -10.987654, ele: 5.6, hr: 140 });
+  assert.deepEqual(ghosts[0].gaps[0], { d: 0, s: -3.2 });
+});
+
 test("refuses a template without the slot", () => {
   assert.throws(() => renderPage("<html>", race));
 });

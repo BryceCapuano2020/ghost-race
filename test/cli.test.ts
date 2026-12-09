@@ -10,12 +10,13 @@ const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "ghost-race-"));
 writeFileSync(join(dir, "empty.gpx"), "<gpx></gpx>");
 writeFileSync(join(dir, "other.gpx"), "<gpx></gpx>");
-const race = (...args: string[]) =>
+const spawnRace = (...args: string[]) =>
   spawnSync(process.execPath, ["--experimental-strip-types", "--no-warnings", cli, ...args], {
     cwd: dir,
     env: { ...process.env, INIT_CWD: dir },
     encoding: "utf8",
-  }).stderr.trim();
+  });
+const race = (...args: string[]) => spawnRace(...args).stderr.trim();
 
 test("requires two distinct paths", () => {
   assert.match(race("empty.gpx"), /^Usage/);
@@ -50,4 +51,11 @@ test("the newest run is you and skipped files are named", () => {
 
 test("names every skipped file when none can race", () => {
   assert.match(race("newest.gpx", "north.gpx"), /^north\.gpx: Not the same route[^\n]*$/);
+});
+
+test("says which file is you even when it is the odd course", () => {
+  writeRun("odd.gpx", 2004, true);
+  const { stdout, stderr } = spawnRace("old.gpx", "newest.gpx", "odd.gpx");
+  assert.match(stdout, /^You: odd\.gpx$/m);
+  assert.match(stderr, /^newest\.gpx: Not the same route/);
 });

@@ -64,10 +64,10 @@ function removeStops(points: Point[]): Point[] {
   return out;
 }
 
-function clean({ points }: Run, name: string): Point[] {
+function clean({ points }: Run, owner: "Your" | "The ghost"): Point[] {
   const out = points.length > 1 ? removeStops(dropSpikes(points)) : points;
   const length = out.at(-1)?.d ?? 0;
-  if (length < MIN_RUN_M) throw new Error(`The ${name} run is too short to race: ${Math.round(length)} m (need ${MIN_RUN_M} m).`);
+  if (length < MIN_RUN_M) throw new Error(`${owner} run is too short to race: ${Math.round(length)} m (need ${MIN_RUN_M} m).`);
   return out;
 }
 
@@ -103,13 +103,13 @@ function snap(course: Point[], p: Position, first: number, from: number, to: num
   return best;
 }
 
-function joining(points: Point[], start: Position) {
+function findCourseJoin(points: Point[], start: Position) {
   const joins = snap(points, start, 1, 0, LEAD_IN_M);
   return joins && joins.off <= OFF_COURSE_M && joins.d > 0 ? joins : undefined;
 }
 
 function skipLeadIn(points: Point[], start: Position): Point[] {
-  const joins = joining(points, start);
+  const joins = findCourseJoin(points, start);
   if (!joins) return points;
   const a = points[joins.i - 1];
   const b = points[joins.i];
@@ -119,33 +119,33 @@ function skipLeadIn(points: Point[], start: Position): Point[] {
   return [first, ...points.slice(joins.i).filter((p) => p.d > joins.d)].map((p) => ({ ...p, t: p.t - t, d: p.d - joins.d }));
 }
 
-function project(course: Point[], past: Point[]) {
+function project(course: Point[], ghost: Point[]) {
   const end = course[course.length - 1];
-  const points: Point[] = [{ ...past[0], d: 0, lat: course[0].lat, lon: course[0].lon }];
+  const points: Point[] = [{ ...ghost[0], d: 0, lat: course[0].lat, lon: course[0].lon }];
   let anchor = { i: 0, d: 0 };
   let segment = 1;
   let followed = 0;
 
   const spreadTo = (i: number, d: number) => {
-    const gone = past[i].d - past[anchor.i].d;
+    const gone = ghost[i].d - ghost[anchor.i].d;
     let s = segment;
     for (let k = anchor.i + 1; k <= i; k++) {
-      const at = gone ? mix(anchor.d, d, (past[k].d - past[anchor.i].d) / gone) : d;
+      const at = gone ? mix(anchor.d, d, (ghost[k].d - ghost[anchor.i].d) / gone) : d;
       while (s < course.length - 1 && course[s].d < at) s++;
       const a = course[s - 1];
       const b = course[s];
       const f = b.d === a.d ? 1 : (at - a.d) / (b.d - a.d);
-      points.push({ ...past[k], d: at, lat: mix(a.lat, b.lat, f), lon: mix(a.lon, b.lon, f) });
+      points.push({ ...ghost[k], d: at, lat: mix(a.lat, b.lat, f), lon: mix(a.lon, b.lon, f) });
     }
   };
 
-  for (let i = 1; i < past.length && anchor.d < end.d - 0.5; i++) {
-    const p = past[i];
-    const gone = p.d - past[anchor.i].d;
+  for (let i = 1; i < ghost.length && anchor.d < end.d - 0.5; i++) {
+    const p = ghost[i];
+    const gone = p.d - ghost[anchor.i].d;
     const from = anchor.d + Math.max(0, gone - SEARCH_M);
     const to = anchor.d + Math.min(SLACK_M + MAX_STRETCH * gone, gone + SEARCH_M);
     while (segment < course.length - 1 && course[segment].d < from) segment++;
-    const match = snap(course, p, segment, from, to, headingAt(past, i));
+    const match = snap(course, p, segment, from, to, headingAt(ghost, i));
     if (!match || match.off > OFF_COURSE_M) continue;
     const advance = match.d - anchor.d;
     const beyondSearch = match.d >= to && to < end.d;
@@ -158,8 +158,8 @@ function project(course: Point[], past: Point[]) {
   }
 
   if (anchor.d < end.d - 0.5) {
-    const tail = past.length - 1;
-    spreadTo(tail, Math.min(end.d, anchor.d + past[tail].d - past[anchor.i].d));
+    const tail = ghost.length - 1;
+    spreadTo(tail, Math.min(end.d, anchor.d + ghost[tail].d - ghost[anchor.i].d));
   }
   const last = points[points.length - 1];
   const finished = last.d / end.d;
@@ -182,43 +182,44 @@ function timesAt(points: Point[], marks: number[]): number[] {
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 
-function furthestStart(recent: Point[], olders: Point[][]): Point {
-  let furthest = { start: recent[0], d: 0 };
-  for (const [start] of olders) {
-    const d = joining(recent, start)?.d ?? 0;
+function findSharedStart(you: Point[], ghosts: Point[][]): Point {
+  let furthest = { start: you[0], d: 0 };
+  for (const [start] of ghosts) {
+    const d = findCourseJoin(you, start)?.d ?? 0;
     if (d > furthest.d) furthest = { start, d };
   }
   return furthest.start;
 }
 
-function chase(recent: Point[], older: Point[], start: Point) {
-  const apart = metres(recent[0], older[0]);
+function alignGhost(you: Point[], course: Point[], ghost: Point[], start: Point) {
+  const apart = metres(you[0], ghost[0]);
   if (apart > MAX_START_APART_M)
     throw new Error(`Not the same route: starts are ${Math.round(apart)} m apart (limit ${MAX_START_APART_M} m).`);
-  const course = skipLeadIn(recent, start);
-  const ghost = skipLeadIn(older, start);
+  const trimmed = skipLeadIn(ghost, start);
   const end = course[course.length - 1].d;
-  const pastEnd = ghost[ghost.length - 1].d;
-  const differ = Math.abs(end - pastEnd) / Math.max(end, pastEnd);
-  if (differ > MAX_DISTANCE_DIFFERENCE)
-    throw new Error(`Not the same route: total distance differs by ${(differ * 100).toFixed(1)}% (limit ${percent(MAX_DISTANCE_DIFFERENCE)}).`);
+  const ghostEnd = trimmed[trimmed.length - 1].d;
+  const distanceMismatch = Math.abs(end - ghostEnd) / Math.max(end, ghostEnd);
+  if (distanceMismatch > MAX_DISTANCE_DIFFERENCE)
+    throw new Error(`Not the same route: total distance differs by ${(distanceMismatch * 100).toFixed(1)}% (limit ${percent(MAX_DISTANCE_DIFFERENCE)}).`);
 
-  const { points, followed, finished } = project(course, ghost);
+  const { points, followed, finished } = project(course, trimmed);
   if (followed < MIN_FOLLOWED || finished < MIN_FINISHED)
-    throw new Error(`Not the same route: past run follows only ${percent(Math.min(followed, finished))} of the course.`);
+    throw new Error(`Not the same route: ghost run follows only ${percent(Math.min(followed, finished))} of the course.`);
 
   const marks = Array.from({ length: Math.ceil(end / GAP_EVERY_M) }, (_, i) => i * GAP_EVERY_M).concat(end);
-  const nowTimes = timesAt(course, marks);
-  const gaps: Gap[] = timesAt(points, marks).map((t, i) => ({ d: marks[i], s: t - nowTimes[i] }));
-  return { course, points, gaps };
+  const yourTimes = timesAt(course, marks);
+  const gaps: Gap[] = timesAt(points, marks).map((t, i) => ({ d: marks[i], s: t - yourTimes[i] }));
+  return { points, gaps };
 }
 
 type Skipped = { index: number; reason: string };
-type Rival = { index: number; year: number; older: Point[]; start?: Point; chased?: ReturnType<typeof chase> };
+type Entrant = { index: number; year: number; points: Point[] };
 
-export function buildRace(runs: Run[]): { race: Race; skipped: Skipped[] } {
-  const [you, ...earlier] = runs;
-  const recent = clean(you, "now");
+const finishTime = ({ points }: Run) => points[points.length - 1].t;
+
+export function buildRace(runs: Run[]): { race: Race | undefined; skipped: Skipped[] } {
+  const [yourRun, ...ghostRuns] = runs;
+  const you = clean(yourRun, "Your");
   const skipped: Skipped[] = [];
   const unlessSkipped = <T>(index: number, attempt: () => T): T[] => {
     try {
@@ -228,26 +229,28 @@ export function buildRace(runs: Run[]): { race: Race; skipped: Skipped[] } {
       return [];
     }
   };
-  const chaseFrom = (rivals: Rival[], startFor: (rival: Rival) => Point) =>
-    rivals.flatMap((rival) => {
-      const start = startFor(rival);
-      if (rival.start === start) return [rival];
-      return unlessSkipped(rival.index, () => ({ ...rival, start, chased: chase(recent, rival.older, start) }));
-    });
 
-  const cleaned = earlier.flatMap((run, i) => unlessSkipped(i + 1, (): Rival => ({ index: i + 1, year: run.year, older: clean(run, "past") })));
-  let rivals = chaseFrom(cleaned, (rival) => furthestStart(recent, [rival.older]));
-  let before: number;
-  do {
-    before = rivals.length;
-    const shared = furthestStart(recent, rivals.map((rival) => rival.older));
-    rivals = chaseFrom(rivals, () => shared);
-  } while (rivals.length < before);
+  const alignFrom = (start: Point, entrants: Entrant[]) => {
+    const course = skipLeadIn(you, start);
+    const aligned = entrants.flatMap((entrant) =>
+      unlessSkipped(entrant.index, () => ({ ...entrant, ghost: { year: entrant.year, ...alignGhost(you, course, entrant.points, start) } })),
+    );
+    return { course, aligned };
+  };
+  const sharedStart = (entrants: Entrant[]) => findSharedStart(you, entrants.map((entrant) => entrant.points));
 
-  skipped.sort((a, b) => a.index - b.index);
-  if (!rivals.length) throw Object.assign(new Error(skipped.map((s) => s.reason).join("\n")), { skipped });
-  const finishTime = ({ points }: Run) => points[points.length - 1].t;
-  const ghosts = rivals.map(({ year, chased }) => ({ year, points: chased!.points, gaps: chased!.gaps }));
-  ghosts.sort((a, b) => finishTime(a) - finishTime(b));
-  return { race: { you: { year: you.year, points: rivals[0].chased!.course }, ghosts }, skipped };
+  const raceAmong = (entrants: Entrant[]): Race | undefined => {
+    if (!entrants.length) return;
+    const { course, aligned } = alignFrom(sharedStart(entrants), entrants);
+    if (aligned.length < entrants.length) return raceAmong(aligned);
+    const ghosts = aligned.map((entrant) => entrant.ghost).sort((a, b) => finishTime(a) - finishTime(b));
+    return { you: { year: yourRun.year, points: course }, ghosts };
+  };
+
+  const entrants = ghostRuns.flatMap((run, i) =>
+    unlessSkipped(i + 1, (): Entrant => ({ index: i + 1, year: run.year, points: clean(run, "The ghost") })),
+  );
+  const onRoute = entrants.flatMap((entrant) => alignFrom(sharedStart([entrant]), [entrant]).aligned);
+  const race = raceAmong(onRoute);
+  return { race, skipped: skipped.sort((a, b) => a.index - b.index) };
 }

@@ -26,7 +26,7 @@ button{font:600 13px/1 inherit;font-family:inherit;color:#fff;background:transpa
 button:hover{background:rgba(255,255,255,.1)}
 button.on{background:rgba(255,255,255,.92);color:#0a0e14}
 .table{left:18px;top:18px;padding:12px;display:flex;flex-direction:column;gap:5px}
-.row{display:grid;grid-auto-flow:column;grid-auto-columns:60px;grid-template-columns:56px;gap:8px;align-items:center}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:60px;grid-template-columns:72px;gap:8px;align-items:center}
 .value{font-size:20px;font-weight:700}
 .table .label{letter-spacing:.08em;white-space:nowrap}
 .who{display:flex;align-items:center;gap:8px;font-weight:700}
@@ -45,7 +45,7 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
 .card{left:18px;bottom:206px;padding:14px 32px;text-align:center;animation:rise .7s ease-out}
 .card.table{bottom:auto;padding:12px;text-align:left}
 #margin{font-size:104px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
-#standings .row{grid-auto-columns:66px;grid-template-columns:12px 60px}
+#standings .row{grid-auto-columns:66px;grid-template-columns:12px 72px}
 @keyframes rise{from{opacity:0;translate:0 24px}}
 .dot{width:0;height:0;z-index:1}
 .dot i,.dot span{position:absolute;left:0;top:0;translate:-50% -50%;transition:translate .15s}
@@ -121,6 +121,10 @@ const ghosts = race.ghosts.map((ghost, i) => ({ ...ghost, color: ghostColors[i %
 const runners = [you, ...ghosts];
 const fastest = ghosts[0];
 const multi = ghosts.length > 1;
+for (const runner of runners) {
+  const sameYear = runners.filter(other => other.year === runner.year);
+  runner.yearName = sameYear.length > 1 ? `${runner.year} ${String.fromCharCode(65 + sameYear.indexOf(runner))}` : String(runner.year);
+}
 const course = you.points;
 const endD = course.at(-1).d;
 const finishTime = runner => runner.points.at(-1).t;
@@ -142,9 +146,9 @@ function routeGradient() {
   };
   const rates = Array.from({ length: 241 }, (_, i) => rate(endD * i / 240));
   const sorted = rates.map(Math.abs).sort((a, b) => a - b);
-  const full = sorted[Math.floor(sorted.length * .92)] || 1;
+  const saturatingRate = sorted[Math.floor(sorted.length * .92)] || 1;
   const color = r => {
-    const u = Math.pow(clamp(Math.abs(r) / full, 0, 1), .7);
+    const u = Math.pow(clamp(Math.abs(r) / saturatingRate, 0, 1), .7);
     const end = r > 0 ? [25, 230, 255] : [255, 47, 146];
     return `rgb(${end.map(c => Math.round(mix(255, c, u)))})`;
   };
@@ -197,12 +201,12 @@ for (const runner of runners) {
   element.style.setProperty('--color', runner.color);
   element.innerHTML = '<i></i><span></span>';
   [runner.dot, runner.tag] = element.children;
-  runner.slot = 0;
+  runner.labelSpot = 0;
   runner.marker = new maplibregl.Marker({ element, opacityWhenCovered: '1', subpixelPositioning: true })
     .setLngLat(lngLatAt(course, 'd', 0)).addTo(map);
 }
 
-const lanes = [0, ...Array.from({ length: 12 }, (_, i) => [-(i + 1) * 8, (i + 1) * 8]).flat()];
+const dotOffsets = [0, ...Array.from({ length: 12 }, (_, i) => [-(i + 1) * 8, (i + 1) * 8]).flat()];
 const dotRadius = runner => runner === you ? 15 : 8;
 const place = (element, x, y) => element.style.translate = `calc(-50% + ${Math.round(x)}px) calc(-50% + ${Math.round(y)}px)`;
 const overlaps = (a, b) => Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height;
@@ -217,18 +221,18 @@ function declutter() {
   const dots = [];
   for (const runner of runners) {
     const at = map.project(runner.marker.getLngLat()), radius = dotRadius(runner);
-    const lane = lanes.find(x => dots.every(dot => Math.hypot(at.x + x - dot.x, at.y - dot.y) >= radius + dot.width / 2 - 2)) ?? 0;
-    dots.push({ x: at.x + lane, y: at.y, width: radius * 2, height: radius * 2, lane });
-    place(runner.dot, lane, 0);
+    const offset = dotOffsets.find(x => dots.every(dot => Math.hypot(at.x + x - dot.x, at.y - dot.y) >= radius + dot.width / 2 - 2)) ?? 0;
+    dots.push({ x: at.x + offset, y: at.y, width: radius * 2, height: radius * 2, offset });
+    place(runner.dot, offset, 0);
   }
   const taken = [...dots];
   runners.forEach((runner, i) => {
     const spots = labelSpots(runner);
     const boxAt = ([x, y]) => ({ x: dots[i].x + x, y: dots[i].y + y, width: runner.tagWidth + 3, height: 24 });
-    const free = slot => spots[slot] && taken.every(other => !overlaps(boxAt(spots[slot]), other));
-    runner.slot = [0, runner.slot, ...spots.keys()].find(free) ?? 0;
-    taken.push(boxAt(spots[runner.slot]));
-    place(runner.tag, dots[i].lane + spots[runner.slot][0], spots[runner.slot][1]);
+    const free = spot => spots[spot] && taken.every(other => !overlaps(boxAt(spots[spot]), other));
+    runner.labelSpot = [0, runner.labelSpot, ...spots.keys()].find(free) ?? 0;
+    taken.push(boxAt(spots[runner.labelSpot]));
+    place(runner.tag, dots[i].offset + spots[runner.labelSpot][0], spots[runner.labelSpot][1]);
   });
 }
 map.on('render', () => {
@@ -249,9 +253,9 @@ for (const runner of runners) {
   runner.mark.style.setProperty('--color', runner.color);
 }
 
-const tiny = span < 600;
-const state = { t: 0, playing: false, speed: 60, view: tiny ? 'orbit' : 'chase', viewBeforeFinish: 'chase', finished: false, years: multi, frame: 0, last: 0, bearing: heading(0), zoom: 17.5, orbit: heading(0), from: null, blend: 1, manual: false, idle: 0, scrubbing: false };
-const name = runner => state.years ? String(runner.year) : runner === you ? 'Now' : 'Past';
+const isShortCourse = span < 600;
+const state = { t: 0, playing: false, speed: 60, view: isShortCourse ? 'orbit' : 'chase', viewBeforeFinish: 'chase', finished: false, years: multi, frame: 0, last: 0, bearing: heading(0), zoom: 17.5, orbit: heading(0), from: null, blend: 1, manual: false, idle: 0, scrubbing: false };
+const name = runner => state.years ? runner.yearName : runner === you ? 'Now' : 'Past';
 
 const clock = s => {
   s = Math.floor(s);
@@ -301,10 +305,10 @@ let columns = [];
 
 function buildStats() {
   columns = [];
-  if (multi) columns.push(['Gap', (cell, runner) => runner === you ? write(cell, '') : showCell(cell, gapToYou(runner))]);
-  if ($('showPace').classList.contains('on')) columns.push(['Pace /mi', (cell, runner) => write(cell, pace(runner.points))]);
-  if (hasHr && $('showHr').classList.contains('on')) columns.push(['Heart', (cell, runner) => write(cell, heartRate(runner.points))]);
-  $('stats').innerHTML = row(['<span></span>', ...columns.map(c => `<span class="label">${c[0]}</span>`)])
+  if (multi) columns.push({ title: 'Gap', fill: (cell, runner) => runner === you ? write(cell, '') : showCell(cell, gapToYou(runner)) });
+  if ($('showPace').classList.contains('on')) columns.push({ title: 'Pace /mi', fill: (cell, runner) => write(cell, pace(runner.points)) });
+  if (hasHr && $('showHr').classList.contains('on')) columns.push({ title: 'Heart', fill: (cell, runner) => write(cell, heartRate(runner.points)) });
+  $('stats').innerHTML = row(['<span></span>', ...columns.map(c => `<span class="label">${c.title}</span>`)])
     + runners.map(runner => row([who(runner), ...columns.map(() => '<span class="value"></span>')])).join('');
   runners.forEach((runner, i) => {
     runner.row = $('stats').children[i + 1];
@@ -338,14 +342,14 @@ function draw() {
     runner.mark.style.left = percentX(runner.distance) + '%';
     runner.mark.style.top = heightY(valueAt(course, 'd', runner.distance, 'ele')) + '%';
   }
-  declutter();
-  showGap('gap', 'side', gapToYou(fastest), multi && fastest.year);
+  map.triggerRepaint();
+  showGap('gap', 'side', gapToYou(fastest), multi && name(fastest));
   write($('time'), clock(state.t));
   write($('distance'), (you.distance / metresPerMile).toFixed(2));
   $('scrub').value = state.t;
   inRaceOrder().forEach((runner, i) => {
     runner.row.style.order = i;
-    columns.forEach((column, j) => column[1](runner.cells[j], runner));
+    columns.forEach((column, j) => column.fill(runner.cells[j], runner));
   });
 }
 
@@ -528,7 +532,7 @@ showPlay();
 locate();
 relabel();
 moveCamera(0, true);
-if (tiny) requestTick();
+if (isShortCourse) requestTick();
 </script>
 </body>
 </html>
