@@ -17,8 +17,11 @@ export type Gap = {
   s: number;
 };
 
-export type Race = {
-  now: Run;
-  past: Run;
+export type Ghost = Run & {
   gaps: Gap[];
+};
+
+export type Race = {
+  you: Run;
+  ghosts: Ghost[];
 };

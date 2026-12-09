@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { parseGpx } from "./gpx.ts";
 import { buildRace } from "./race.ts";
 import { renderPage } from "./render.ts";
@@ -16,14 +16,26 @@ async function readRun(file: string) {
   }
 }
 
+type Skipped = { index: number; reason: string };
+let names: string[] = [];
+const report = (skipped: Skipped[]) => {
+  for (const { index, reason } of skipped) console.error(`${names[index]}: ${reason}`);
+};
+
 try {
-  if (files.length < 2) throw new Error("Usage: npm run race -- data/now.gpx data/past.gpx");
-  const [now, past] = await Promise.all(files.slice(0, 2).map(readRun));
+  if (files.length < 2) throw new Error("Usage: npm run race -- data/now.gpx data/past.gpx [more.gpx]");
+  const loaded = await Promise.all(files.map(async (file) => ({ name: basename(file), run: await readRun(file) })));
+  loaded.sort((a, b) => b.run.started - a.run.started);
+  names = loaded.map((l) => l.name);
+  const { race, skipped } = buildRace(loaded.map((l) => l.run));
+  report(skipped);
   const template = await readFile(new URL("page.html", import.meta.url), "utf8");
   await mkdir("out", { recursive: true });
-  await writeFile("out/race.html", renderPage(template, buildRace(now!, past!)));
+  await writeFile("out/race.html", renderPage(template, race));
   console.log("out/race.html");
 } catch (error) {
-  console.error((error as Error).message);
+  const { skipped, message } = error as Error & { skipped?: Skipped[] };
+  if (skipped) report(skipped);
+  else console.error(message);
   process.exitCode = 1;
 }

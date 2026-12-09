@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <style>
-:root{--now:#ff6b57;--past:#c3cad3;--gain:#19e6ff;--loss:#ff2f92;--glass:rgba(10,14,20,.74)}
+:root{--now:#ff6b57;--gain:#19e6ff;--loss:#ff2f92;--glass:rgba(10,14,20,.74)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#map{width:100%;height:100%;overflow:hidden}
 body{font:14px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;background:#0a0e14;font-variant-numeric:tabular-nums}
@@ -25,31 +25,36 @@ body{font:14px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:
 button{font:600 13px/1 inherit;font-family:inherit;color:#fff;background:transparent;border:0;border-radius:9px;padding:9px 12px;cursor:pointer}
 button:hover{background:rgba(255,255,255,.1)}
 button.on{background:rgba(255,255,255,.92);color:#0a0e14}
-#stats{left:18px;top:18px;padding:14px 18px;display:grid;grid-template-columns:auto auto auto;gap:6px 22px;align-items:center}
-#stats .value{font-size:28px;font-weight:700}
+.table{left:18px;top:18px;padding:12px;display:flex;flex-direction:column;gap:5px}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:60px;grid-template-columns:56px;gap:8px;align-items:center}
+.value{font-size:20px;font-weight:700}
+.table .label{letter-spacing:.08em;white-space:nowrap}
 .who{display:flex;align-items:center;gap:8px;font-weight:700}
-.who i{width:12px;height:12px;border-radius:50%;background:var(--now)}
-.who.ghost i{background:var(--past)}
+.who i{width:12px;height:12px;border-radius:50%;background:var(--color)}
 #bottom{left:18px;right:18px;bottom:30px;padding:12px 16px}
 #elevation{position:relative;height:84px;margin:0 8px 10px}
 #elevation svg{display:block;width:100%;height:100%}
-#elevation b{position:absolute;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid #fff;background:var(--now)}
-#elevation b.ghost{background:var(--past);opacity:.85}
+.mark{position:absolute;width:11px;height:11px;margin:-5.5px;border-radius:50%;background:var(--color);box-shadow:0 0 0 1px #0a0e14}
+.mark.you{z-index:1;width:20px;height:20px;margin:-10px;background:transparent;border:4px solid var(--color);box-shadow:0 0 0 1.5px #fff}
 #controls{display:flex;align-items:center;gap:8px}
 #play{width:44px;height:44px;border-radius:50%;background:var(--now);font-size:17px;padding:0}
 #play:hover{background:#ff8575}
 #scrub{flex:1;accent-color:var(--now);margin:0 10px;cursor:pointer}
 #key{display:flex;align-items:center;gap:8px}
 #key i{width:70px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--loss),#fff,var(--gain))}
-#finish{left:18px;bottom:206px;padding:14px 32px;text-align:center;animation:rise .7s ease-out}
-#finish .value{font-size:104px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+.card{left:18px;bottom:206px;padding:14px 32px;text-align:center;animation:rise .7s ease-out}
+.card.table{bottom:auto;padding:12px;text-align:left}
+#margin{font-size:104px;font-weight:800;letter-spacing:-.03em;line-height:1.05}
+#standings .row{grid-auto-columns:66px;grid-template-columns:12px 60px}
 @keyframes rise{from{opacity:0;translate:0 24px}}
-.dot{z-index:2}
-.dot i{display:block;width:22px;height:22px;border-radius:50%;background:var(--now);border:3px solid #fff;box-shadow:0 0 0 6px rgba(255,107,87,.35),0 3px 10px rgba(0,0,0,.6)}
-.dot span{position:absolute;bottom:30px;left:50%;transform:translateX(-50%);padding:4px 9px;border-radius:7px;background:var(--now);font-weight:700;white-space:nowrap}
-.dot.ghost{z-index:1}
-.dot.ghost i{background:rgba(195,202,211,.82);box-shadow:0 0 0 6px rgba(195,202,211,.3),0 3px 10px rgba(0,0,0,.6)}
-.dot.ghost span{bottom:auto;top:30px;background:var(--past);color:#0a0e14}
+.dot{width:0;height:0;z-index:1}
+.dot i,.dot span{position:absolute;left:0;top:0;translate:-50% -50%;transition:translate .15s}
+.dot i{width:18px;height:18px;border-radius:50%;background:var(--color);border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.6)}
+.dot span{padding:3px 8px;border-radius:7px;background:var(--color);color:#0a0e14;font-weight:700;line-height:16px;white-space:nowrap}
+.dot.you{z-index:2}
+.dot.you i{width:24px;height:24px;box-shadow:0 0 0 7px rgba(255,107,87,.45),0 3px 10px rgba(0,0,0,.6)}
+.dot.you span{color:#fff}
+.offline{display:grid;place-items:center;height:100%}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -60,7 +65,7 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
   <div><div class="label">Time</div><div class="big" id="time"></div></div>
   <div><div class="label">Distance</div><div class="big" id="distance"></div><div class="label sub">km</div></div>
 </div>
-<div id="stats" class="panel" hidden></div>
+<div id="stats" class="panel table" hidden></div>
 <div id="toggles" class="panel">
   <button id="camera"></button>
   <button id="showElevation" class="on">Elevation</button>
@@ -68,9 +73,10 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
   <button id="showYears">Years</button>
   <button id="showHr">Heart rate</button>
 </div>
-<div id="finish" class="panel" hidden><div class="label">Final margin</div><div class="value" id="margin"></div><div class="label" id="marginSide"></div></div>
+<div id="finish" class="panel card" hidden><div class="label">Final margin</div><div id="margin"></div><div class="label" id="marginSide"></div></div>
+<div id="standings" class="panel card table" hidden></div>
 <div id="bottom" class="panel">
-  <div id="elevation"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="area" fill="rgba(255,255,255,.16)"/><path id="ridge" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><b class="ghost"></b><b></b></div>
+  <div id="elevation"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="area" fill="rgba(255,255,255,.16)"/><path id="ridge" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
   <div id="controls">
     <button id="play" aria-label="Play or pause"></button>
     <button data-speed="30">30x</button><button data-speed="60" class="on">60x</button><button data-speed="120">120x</button>
@@ -81,10 +87,16 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
 <script>
 const race = /*RACE*/null;
 
+if (!window.maplibregl) {
+  document.body.innerHTML = '<p class="offline">Map did not load. Check the connection and reload.</p>';
+  throw new Error('MapLibre is missing');
+}
+
 const $ = id => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mix = (a, b, u) => a + (b - a) * u;
 const shortestTurn = (a, b) => ((b - a) % 360 + 540) % 360 - 180;
+const write = (element, text) => { if (element.textContent !== String(text)) element.textContent = text; };
 
 function bracket(list, key, x) {
   let lo = 0, hi = list.length - 1;
@@ -102,12 +114,19 @@ const valueAt = (list, key, x, field) => {
 };
 const lngLatAt = (list, key, x) => [valueAt(list, key, x, 'lon'), valueAt(list, key, x, 'lat')];
 
-const runs = [race.now.points, race.past.points];
-const course = runs[0];
+const ghostColors = ['#c3cad3', '#e0bd74', '#93c48c', '#a3b0ee', '#d0a1d6', '#82c6c8', '#c4a68e', '#cdd17d'];
+const you = { ...race.you, color: 'var(--now)', kind: 'you' };
+const ghosts = race.ghosts.map((ghost, i) => ({ ...ghost, color: ghostColors[i % ghostColors.length], kind: 'ghost' }));
+const runners = [you, ...ghosts];
+const fastest = ghosts[0];
+const multi = ghosts.length > 1;
+const course = you.points;
 const endD = course.at(-1).d;
-const endT = Math.max(...runs.map(p => p.at(-1).t));
-const hasHr = runs.every(p => p.some(q => q.hr != null));
-const gapAt = d => valueAt(race.gaps, 'd', d, 's');
+const finishTime = runner => runner.points.at(-1).t;
+const endT = Math.max(...runners.map(finishTime));
+const recordsHr = runner => runner.points.some(q => q.hr != null);
+const hasHr = recordsHr(you) && ghosts.some(recordsHr);
+const gapAt = (ghost, d) => valueAt(ghost.gaps, 'd', d, 's');
 
 const smooth = course.map((p, i) => {
   const near = course.slice(Math.max(0, i - 6), i + 7);
@@ -118,7 +137,7 @@ const smooth = course.map((p, i) => {
 function routeGradient() {
   const rate = d => {
     const a = Math.max(0, d - 120), b = Math.min(endD, d + 120);
-    return (gapAt(b) - gapAt(a)) / (b - a || 1);
+    return (gapAt(fastest, b) - gapAt(fastest, a)) / (b - a || 1);
   };
   const rates = Array.from({ length: 241 }, (_, i) => rate(endD * i / 240));
   const sorted = rates.map(Math.abs).sort((a, b) => a - b);
@@ -171,14 +190,50 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-right');
 
-const markers = ['ghost', ''].map(kind => {
+for (const runner of runners) {
   const element = document.createElement('div');
-  element.className = 'dot ' + kind;
+  element.className = 'dot ' + runner.kind;
+  element.style.setProperty('--color', runner.color);
   element.innerHTML = '<i></i><span></span>';
-  return new maplibregl.Marker({ element, opacityWhenCovered: '1', subpixelPositioning: true })
+  [runner.dot, runner.tag] = element.children;
+  runner.slot = 0;
+  runner.marker = new maplibregl.Marker({ element, opacityWhenCovered: '1', subpixelPositioning: true })
     .setLngLat(lngLatAt(course, 'd', 0)).addTo(map);
-}).reverse();
-map.on('render', () => markers.forEach(marker => marker.setLngLat(marker.getLngLat())));
+}
+
+const lanes = [0, ...Array.from({ length: 12 }, (_, i) => [-(i + 1) * 8, (i + 1) * 8]).flat()];
+const dotRadius = runner => runner === you ? 15 : 8;
+const place = (element, x, y) => element.style.translate = `calc(-50% + ${Math.round(x)}px) calc(-50% + ${Math.round(y)}px)`;
+const overlaps = (a, b) => Math.abs(a.x - b.x) * 2 < a.width + b.width && Math.abs(a.y - b.y) * 2 < a.height + b.height;
+
+function labelSpots(runner) {
+  if (runner === you) return [[0, -34]];
+  const side = runner.tagWidth / 2 + 18;
+  return [[0, 27], [side, 0], [-side, 0], [0, 51], [side, 24], [-side, 24], [side, -24], [-side, -24], [0, 75], [side, 48], [-side, 48], [0, 99], [side, -48], [-side, -48]];
+}
+
+function declutter() {
+  const dots = [];
+  for (const runner of runners) {
+    const at = map.project(runner.marker.getLngLat()), radius = dotRadius(runner);
+    const lane = lanes.find(x => dots.every(dot => Math.hypot(at.x + x - dot.x, at.y - dot.y) >= radius + dot.width / 2 - 2)) ?? 0;
+    dots.push({ x: at.x + lane, y: at.y, width: radius * 2, height: radius * 2, lane });
+    place(runner.dot, lane, 0);
+  }
+  const taken = [...dots];
+  runners.forEach((runner, i) => {
+    const spots = labelSpots(runner);
+    const boxAt = ([x, y]) => ({ x: dots[i].x + x, y: dots[i].y + y, width: runner.tagWidth + 3, height: 24 });
+    const free = slot => spots[slot] && taken.every(other => !overlaps(boxAt(spots[slot]), other));
+    runner.slot = [0, runner.slot, ...spots.keys()].find(free) ?? 0;
+    taken.push(boxAt(spots[runner.slot]));
+    place(runner.tag, dots[i].lane + spots[runner.slot][0], spots[runner.slot][1]);
+  });
+}
+map.on('render', () => {
+  runners.forEach(runner => runner.marker.setLngLat(runner.marker.getLngLat()));
+  declutter();
+});
 
 const lowest = Math.min(...course.map(p => p.ele));
 const relief = Math.max(30, Math.max(...course.map(p => p.ele)) - lowest);
@@ -187,23 +242,42 @@ const heightY = ele => 92 - (ele - lowest) / relief * 82;
 const ridge = course.map((p, i) => `${i ? 'L' : 'M'}${(percentX(p.d) * 10).toFixed(1)} ${heightY(p.ele).toFixed(1)}`).join('');
 $('ridge').setAttribute('d', ridge);
 $('area').setAttribute('d', ridge + 'L1000 100L0 100Z');
-const strip = [...$('elevation').querySelectorAll('b')].reverse();
+for (const runner of runners) {
+  runner.mark = $('elevation').appendChild(document.createElement('b'));
+  runner.mark.className = 'mark ' + runner.kind;
+  runner.mark.style.setProperty('--color', runner.color);
+}
 
-const state = { t: 0, playing: false, speed: 60, view: 'chase', viewBeforeFinish: 'chase', finished: false, years: false, frame: 0, last: 0, bearing: heading(0), zoom: 17.5, orbit: 0, from: null, blend: 1, manual: false, idle: 0, scrubbing: false };
-const name = i => state.years ? String([race.now, race.past][i].year) : ['Now', 'Past'][i];
+const tiny = span < 600;
+const state = { t: 0, playing: false, speed: 60, view: tiny ? 'orbit' : 'chase', viewBeforeFinish: 'chase', finished: false, years: multi, frame: 0, last: 0, bearing: heading(0), zoom: 17.5, lag: 0, orbit: heading(0), from: null, blend: 1, manual: false, idle: 0, scrubbing: false };
+const name = runner => state.years ? String(runner.year) : runner === you ? 'Now' : 'Past';
 
 const clock = s => {
   s = Math.floor(s);
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = String(s % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
 };
-function showGap(value, label, seconds) {
+function signedGap(seconds) {
   const s = Math.sign(seconds) * Math.round(Math.abs(seconds));
-  $(value).textContent = (s > 0 ? '+' : s < 0 ? '-' : '') + clock(Math.abs(s));
-  $(label).textContent = s > 0 ? 'ahead' : s < 0 ? 'behind' : 'level';
-  $(value).className = (value === 'gap' ? 'big ' : 'value ') + (s > 0 ? 'ahead' : s < 0 ? 'behind' : '');
-  $(value).classList.toggle('long', $(value).textContent.length > 6);
+  return {
+    text: (s > 0 ? '+' : s < 0 ? '-' : '') + clock(Math.abs(s)),
+    trend: s > 0 ? 'ahead' : s < 0 ? 'behind' : '',
+    word: s > 0 ? 'ahead' : s < 0 ? 'behind' : 'level'
+  };
 }
+function showGap(value, label, seconds, rival) {
+  const gap = signedGap(seconds), element = $(value);
+  write(element, gap.text);
+  write($(label), !rival ? gap.word : `${gap.word}${{ ahead: ' of', behind: '', '': ' with' }[gap.trend]} ${rival}`);
+  element.className = `${value === 'gap' ? 'big' : ''} ${gap.trend} ${gap.text.length > 6 ? 'long' : ''}`;
+}
+function showCell(cell, seconds) {
+  const gap = signedGap(seconds);
+  write(cell, gap.text);
+  cell.className = 'value ' + gap.trend;
+}
+const gapToYou = ghost => gapAt(ghost, Math.min(you.distance, ghost.distance));
+const inRaceOrder = () => [...runners].sort((a, b) => Math.min(finishTime(a), state.t) - Math.min(finishTime(b), state.t) || b.distance - a.distance);
 
 function pace(points) {
   const t = Math.min(state.t, points.at(-1).t), since = Math.max(0, t - 30);
@@ -212,57 +286,86 @@ function pace(points) {
   return metres > 10 && perKm < 1800 ? clock(perKm) : '--';
 }
 
-let statCells = [];
-function buildStats() {
-  const columns = [];
-  if ($('showPace').classList.contains('on')) columns.push(['Pace /km', pace]);
-  if (hasHr && $('showHr').classList.contains('on')) columns.push(['Heart rate', points => {
-    const [a, b, u] = bracket(points, 't', state.t);
-    return a.hr != null && b.hr != null ? Math.round(mix(a.hr, b.hr, u)) : '--';
-  }]);
-  $('stats').hidden = !columns.length;
-  $('stats').style.gridTemplateColumns = `repeat(${columns.length + 1},auto)`;
-  $('stats').innerHTML = '<span></span>' + columns.map(c => `<span class="label">${c[0]}</span>`).join('')
-    + runs.map((_, i) => `<span class="who ${i ? 'ghost' : ''}"><i></i>${name(i)}</span>` + columns.map(() => '<span class="value"></span>').join('')).join('');
-  const cells = [...$('stats').querySelectorAll('.value')];
-  statCells = runs.flatMap((points, i) => columns.map((c, j) => [cells[i * columns.length + j], () => c[1](points)]));
+function heartRate(points) {
+  const [a, b, u] = bracket(points, 't', state.t);
+  return a.hr != null && b.hr != null ? Math.round(mix(a.hr, b.hr, u)) : '--';
 }
 
-const distancesNow = () => runs.map(points => valueAt(points, 't', state.t, 'd'));
+const who = runner => `<span class="who" style="--color:${runner.color}"><i></i>${name(runner)}</span>`;
+const row = cells => `<div class="row">${cells.join('')}</div>`;
+let columns = [];
+
+function buildStats() {
+  columns = [];
+  if (multi) columns.push(['Gap', (cell, runner) => runner === you ? write(cell, '') : showCell(cell, gapToYou(runner))]);
+  if ($('showPace').classList.contains('on')) columns.push(['Pace /km', (cell, runner) => write(cell, pace(runner.points))]);
+  if (hasHr && $('showHr').classList.contains('on')) columns.push(['Heart', (cell, runner) => write(cell, heartRate(runner.points))]);
+  $('stats').innerHTML = row(['<span></span>', ...columns.map(c => `<span class="label">${c[0]}</span>`)])
+    + runners.map(runner => row([who(runner), ...columns.map(() => '<span class="value"></span>')])).join('');
+  runners.forEach((runner, i) => {
+    runner.row = $('stats').children[i + 1];
+    runner.cells = [...runner.row.querySelectorAll('.value')];
+  });
+  $('stats').firstElementChild.style.order = -1;
+  showPanels();
+}
+
+function showPanels() {
+  $('stats').hidden = !columns.length || (multi && state.finished);
+  $('finish').hidden = multi || !state.finished;
+  $('standings').hidden = !multi || !state.finished;
+}
+
+function showFinish() {
+  if (!multi) return showGap('margin', 'marginSide', fastest.gaps.at(-1).s);
+  $('standings').innerHTML = '<div class="label">Final standings</div>' + row(['<span></span>', '<span></span>', '<span class="label">Time</span>', '<span class="label">Gap</span>'])
+    + inRaceOrder().map((runner, i) => {
+      const gap = runner === you ? { text: '', trend: '' } : signedGap(runner.gaps.at(-1).s);
+      return row([`<span class="label">${i + 1}</span>`, who(runner), `<span class="value">${clock(finishTime(runner))}</span>`, `<span class="value ${gap.trend}">${gap.text}</span>`]);
+    }).join('');
+}
+
+const locate = () => runners.forEach(runner => runner.distance = valueAt(runner.points, 't', state.t, 'd'));
 
 function draw() {
-  const distances = distancesNow();
-  runs.forEach((points, i) => {
-    markers[i].setLngLat(lngLatAt(points, 't', state.t));
-    strip[i].style.left = percentX(distances[i]) + '%';
-    strip[i].style.top = heightY(valueAt(course, 'd', distances[i], 'ele')) + '%';
-  });
-  showGap('gap', 'side', gapAt(Math.min(...distances)));
-  $('time').textContent = clock(state.t);
-  $('distance').textContent = (distances[0] / 1000).toFixed(2);
+  locate();
+  for (const runner of runners) {
+    runner.marker.setLngLat(lngLatAt(runner.points, 't', state.t));
+    runner.mark.style.left = percentX(runner.distance) + '%';
+    runner.mark.style.top = heightY(valueAt(course, 'd', runner.distance, 'ele')) + '%';
+  }
+  declutter();
+  showGap('gap', 'side', gapToYou(fastest), multi && fastest.year);
+  write($('time'), clock(state.t));
+  write($('distance'), (you.distance / 1000).toFixed(2));
   $('scrub').value = state.t;
-  for (const [cell, value] of statCells) cell.textContent = value();
-  return distances;
+  inRaceOrder().forEach((runner, i) => {
+    runner.row.style.order = i;
+    columns.forEach((column, j) => column[1](runner.cells[j], runner));
+  });
 }
 
-function cameraFor(distances, dt, snap) {
+function cameraFor(dt, snap) {
   if (state.view === 'orbit') {
     state.orbit += dt * 5;
     const size = map.getContainer().clientHeight * .6;
     return { center: middle, zoom: clamp(Math.log2(78271.5 * Math.cos(middle[1] * Math.PI / 180) * size / span), 10, 17), pitch: 52, bearing: state.orbit };
   }
-  const apart = Math.abs(distances[0] - distances[1]);
-  const wantedZoom = clamp(17.5 - Math.log2(1 + apart / 70), 13, 17.5);
-  const wantedBearing = heading(distances[0]);
-  state.zoom = snap ? wantedZoom : mix(state.zoom, wantedZoom, 1 - Math.exp(-dt * 1.5));
-  state.bearing += shortestTurn(state.bearing, wantedBearing) * (snap ? 1 : 1 - Math.exp(-dt * 1.2));
-  const ahead = lngLatAt(smooth, 'd', distances[0] + 50), ghost = lngLatAt(smooth, 'd', distances[1]);
-  return { center: [mix(ahead[0], ghost[0], .35), mix(ahead[1], ghost[1], .35)], zoom: state.zoom, pitch: 66, bearing: state.bearing };
+  const rivals = ghosts.map(ghost => ghost.distance - you.distance).sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, 2);
+  const wantedZoom = clamp(17.5 - Math.log2(1 + Math.abs(rivals.at(-1)) / 70), 13, 17.5);
+  const wantedLag = rivals.reduce((sum, lag) => sum + lag, 0) / rivals.length;
+  const ease = rate => snap ? 1 : 1 - Math.exp(-dt * rate);
+  const turn = shortestTurn(state.bearing, heading(you.distance)) * ease(1.2);
+  state.zoom = mix(state.zoom, wantedZoom, ease(1.5));
+  state.lag = mix(state.lag, wantedLag, ease(2));
+  state.bearing += snap ? turn : clamp(turn, -60 * dt, 60 * dt);
+  const ahead = lngLatAt(smooth, 'd', you.distance + 50), rival = lngLatAt(smooth, 'd', you.distance + state.lag);
+  return { center: [mix(ahead[0], rival[0], .35), mix(ahead[1], rival[1], .35)], zoom: state.zoom, pitch: 66, bearing: state.bearing };
 }
 
-function moveCamera(distances, dt, snap) {
+function moveCamera(dt, snap) {
   if (state.manual) return;
-  let camera = cameraFor(distances, dt, snap);
+  let camera = cameraFor(dt, snap);
   if (state.from && state.blend < 1) {
     state.blend = Math.min(1, state.blend + dt / 1.8);
     const u = state.blend * state.blend * (3 - 2 * state.blend), a = state.from;
@@ -290,10 +393,15 @@ function setView(view) {
   clearTimeout(state.idle);
   if (view === 'orbit') state.orbit = map.getBearing();
   else state.bearing = heading(valueAt(course, 't', state.t, 'd'));
-  gestures.forEach(gesture => view === 'orbit' ? gesture.enable() : gesture.disable());
-  map.getCanvasContainer().style.cursor = view === 'orbit' ? 'grab' : '';
-  showCameraLabel();
+  applyView();
   requestTick();
+}
+
+function applyView() {
+  const free = state.view === 'orbit';
+  gestures.forEach(gesture => free ? gesture.enable() : gesture.disable());
+  map.getCanvasContainer().style.cursor = free ? 'grab' : '';
+  showCameraLabel();
 }
 
 function holdOrbit() {
@@ -314,11 +422,12 @@ function setTime(t) {
   const finished = state.t >= endT;
   if (finished === state.finished) return;
   state.finished = finished;
-  $('finish').hidden = !finished;
+  showPanels();
   if (finished) {
     state.playing = false;
     state.viewBeforeFinish = state.view;
-    showGap('margin', 'marginSide', race.gaps.at(-1).s);
+    locate();
+    showFinish();
   }
   const view = finished ? 'orbit' : state.viewBeforeFinish;
   if (view !== state.view) setView(view);
@@ -343,7 +452,8 @@ function tick(now) {
   state.frame = 0;
   const advancing = state.playing && !state.scrubbing;
   if (advancing) setTime(state.t + dt * state.speed);
-  moveCamera(advancing ? draw() : distancesNow(), dt, false);
+  if (advancing) draw();
+  moveCamera(dt, false);
   if (needsFrames() && !state.frame) state.frame = requestAnimationFrame(tick);
 }
 
@@ -358,14 +468,17 @@ function toggle() {
 
 function seek(t) {
   setTime(t);
-  const distances = draw();
+  draw();
   if (state.view !== 'chase') return;
   state.blend = 1;
-  moveCamera(distances, 0, true);
+  moveCamera(0, true);
 }
 
 function relabel() {
-  markers.forEach((marker, i) => marker.getElement().querySelector('span').textContent = name(i));
+  for (const runner of runners) {
+    runner.tag.textContent = name(runner);
+    runner.tagWidth = runner.tag.offsetWidth;
+  }
   buildStats();
   draw();
 }
@@ -376,6 +489,7 @@ onToggle('showPace', relabel);
 onToggle('showHr', relabel);
 onToggle('showYears', on => { state.years = on; relabel(); });
 $('showHr').hidden = !hasHr;
+$('showYears').hidden = multi;
 $('camera').onclick = () => setView(state.view === 'chase' ? 'orbit' : 'chase');
 $('play').onclick = toggle;
 $('scrub').max = Math.ceil(endT * 10) / 10;
@@ -405,10 +519,12 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); });
 
-showCameraLabel();
+applyView();
 showPlay();
+locate();
 relabel();
-moveCamera(draw(), 0, true);
+moveCamera(0, true);
+if (tiny) requestTick();
 </script>
 </body>
 </html>

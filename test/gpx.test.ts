@@ -12,6 +12,7 @@ const gpx = `<?xml version="1.0"?>
 test("parses points, year, elapsed time, distance and heart rate", () => {
   const run = parseGpx(gpx);
   assert.equal(run.year, 2001);
+  assert.equal(run.started, Date.parse("2001-03-04T05:00:00Z"));
   assert.deepEqual(run.points[0], { t: 0, d: 0, lat: 10, lon: 10, ele: 5.5, hr: 140 });
   const second = run.points[1];
   assert.equal(second.t, 30);

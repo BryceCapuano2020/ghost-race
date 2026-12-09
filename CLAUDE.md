@@ -1,6 +1,6 @@
 # ghost-race
 
-Race your past self. Two runs of the same route, a year apart, played back as a chase
+Race your past self. Two or more runs of the same route, played back as a chase
 on a full-screen 3D satellite map. For a build night demo, maybe a LinkedIn post and a public repo.
 No deadline. The chase is the point. No LLM anywhere in the app.
 
@@ -17,11 +17,19 @@ One file, `out/race.html`. Open it in a browser with wifi. No server, no keys. L
 - Finish: the clock runs until both finish, the camera pulls back to the whole course, and the final margin shows large.
 - Figures sit label over number, like Strava or Garmin. Never inside a sentence.
 
+## More than two runs
+
+- The newest run is You. The camera follows You. Every earlier run is a ghost with its own color and year.
+- A leaderboard shows all years in race order with each gap to You.
+- The big Gap and the route colors compare You with your fastest earlier run.
+- The finish shows the final standings.
+- A run on a different course is left out with one line saying which and why.
+
 ## Flow
 
 ```
-two GPX files
-  -> parse   (gpx.ts, pure)    -> Run x2
+GPX files, two or more
+  -> parse   (gpx.ts, pure)    -> Run each
   -> align   (race.ts, pure)   -> remove stops, snap Past to Now's course, same-route check, gap series
   -> render  (render.ts, pure) -> out/race.html with the Race JSON inlined
 ```
@@ -36,7 +44,7 @@ src/gpx.ts      pure: GPX text -> Run (lat, lon, ele, time, heart rate; distance
 src/race.ts     pure: position at t, stop removal, course snapping, route check, gap series
 src/render.ts   pure: Race -> HTML string, inlines page.html and the data
 src/page.html   the whole UI: MapLibre map, dots, camera, strip, controls; plain JS
-src/cli.ts      npm run race -- data/now.gpx data/past.gpx
+src/cli.ts      npm run race -- data/turkey/*.gpx
 test/           node:test on pure code with synthetic GPX, no network
 ```
 
@@ -87,4 +95,4 @@ Pure files import nothing from fs or the network. The CLI only reads, calls and 
 - Start each fix with a failing test. Tests never hit the network.
 - Run `npm test && npm run typecheck` before calling anything done.
 - UI copy: short declarative sentences, no em dashes.
-- Out of scope: commentary, accounts, uploads, more than two runs, cycling, mobile polish.
+- Out of scope: commentary, accounts, uploads, cycling, mobile polish.

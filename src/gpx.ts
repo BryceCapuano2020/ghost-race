@@ -8,7 +8,7 @@ export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: n
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
 
-export function parseGpx(text: string): Run {
+export function parseGpx(text: string): Run & { started: number } {
   const points: Point[] = [];
   let start: Date | undefined;
   let ele: number | undefined;
@@ -41,5 +41,5 @@ export function parseGpx(text: string): Run {
     });
   }
   if (!start) throw new Error("GPX has no track points");
-  return { year: start.getUTCFullYear(), points };
+  return { year: start.getUTCFullYear(), started: start.getTime(), points };
 }
