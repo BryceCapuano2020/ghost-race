@@ -398,23 +398,21 @@ function setView(view) {
 }
 
 function applyView() {
-  const free = state.view === 'orbit';
-  gestures.forEach(gesture => free ? gesture.enable() : gesture.disable());
-  map.getCanvasContainer().style.cursor = free ? 'grab' : '';
+  gestures.forEach(gesture => gesture.enable());
+  map.getCanvasContainer().style.cursor = 'grab';
   showCameraLabel();
 }
 
-function holdOrbit() {
-  if (state.view !== 'orbit') return;
+function holdCamera() {
   state.manual = true;
   state.blend = 1;
   clearTimeout(state.idle);
-  if (!heldPointers.size) state.idle = setTimeout(setView, 4000, 'orbit');
+  if (!heldPointers.size) state.idle = setTimeout(setView, 4000, state.view);
 }
 
 function releasePointer(e) {
   state.scrubbing = false;
-  if (heldPointers.delete(e.pointerId)) holdOrbit();
+  if (heldPointers.delete(e.pointerId)) holdCamera();
 }
 
 function setTime(t) {
@@ -497,9 +495,9 @@ $('scrub').oninput = e => seek(Number(e.target.value));
 $('scrub').onpointerdown = () => state.scrubbing = true;
 map.getCanvasContainer().addEventListener('pointerdown', e => {
   heldPointers.add(e.pointerId);
-  holdOrbit();
+  holdCamera();
 });
-map.getCanvasContainer().addEventListener('wheel', holdOrbit, { passive: true });
+map.getCanvasContainer().addEventListener('wheel', holdCamera, { passive: true });
 addEventListener('pointerup', releasePointer);
 addEventListener('pointercancel', releasePointer);
 document.addEventListener('visibilitychange', () => {
