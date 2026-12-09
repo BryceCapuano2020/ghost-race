@@ -44,7 +44,7 @@ src/gpx.ts      pure: GPX text -> Run (lat, lon, ele, time, heart rate; distance
 src/race.ts     pure: position at t, stop removal, course snapping, route check, gap series
 src/render.ts   pure: Race -> HTML string, inlines page.html and the data
 src/page.html   the whole UI: MapLibre map, dots, camera, strip, controls; plain JS
-src/cli.ts      npm run race -- data/turkey/*.gpx
+src/cli.ts      npm run race -- data/*.gpx
 test/           node:test on pure code with synthetic GPX, no network
 ```
 
@@ -100,3 +100,8 @@ Pure files import nothing from fs or the network. The CLI only reads, calls and 
 - Run `npm test && npm run typecheck` before calling anything done.
 - UI copy: short declarative sentences, no em dashes.
 - Out of scope: commentary, accounts, uploads, cycling, mobile polish.
+
+## Git
+
+- One repo, one trunk. Short branches off `main`, squash merged through a pull request once CI passes.
+- Never put real run data in the repo, commits or pull requests.
