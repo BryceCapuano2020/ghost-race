@@ -11,20 +11,32 @@ export function metres(a: { lat: number; lon: number }, b: { lat: number; lon: n
 export function parseGpx(text: string): Run {
   const points: Point[] = [];
   let start: Date | undefined;
-  for (const [, attrs, body] of text.matchAll(/<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g)) {
-    const attr = (name: string) => Number(attrs.match(new RegExp(`\\b${name}=["']([^"']*)`))?.[1]);
-    const tag = (name: string) => body.match(new RegExp(`<${name}>\\s*([^<]*?)\\s*<`))?.[1];
-    const time = new Date(tag("time") ?? "");
+  let ele: number | undefined;
+  let unknownEle = 0;
+  const track = text.replace(/<!--[\s\S]*?-->/g, "");
+  for (const [, attrs, body] of track.matchAll(/<trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/trkpt>)/g)) {
+    if (body === undefined) continue;
+    const attr = (name: string) => Number(attrs.match(new RegExp(`\\b${name}=["']([^"']+)`))?.[1]);
+    const tag = (name: string) => body.match(new RegExp(`<${name}>\\s*([^<]+?)\\s*<`))?.[1];
     const here = { lat: attr("lat"), lon: attr("lon") };
+    if (!Number.isFinite(here.lat) || !Number.isFinite(here.lon)) continue;
+    const time = new Date(tag("time") ?? "");
     if (Number.isNaN(time.getTime())) throw new Error("GPX track point has no time");
     start ??= time;
+    const t = (time.getTime() - start.getTime()) / 1000;
     const prev = points.at(-1);
-    const hr = tag("gpxtpx:hr");
+    if (prev && t < prev.t) continue;
+    const read = Number(tag("ele"));
+    if (Number.isFinite(read)) {
+      if (ele === undefined) for (; unknownEle < points.length; unknownEle++) points[unknownEle].ele = read;
+      ele = read;
+    }
+    const hr = tag("(?:[\\w-]+:)?hr");
     points.push({
-      t: (time.getTime() - start.getTime()) / 1000,
+      t,
       d: prev ? prev.d + metres(prev, here) : 0,
       ...here,
-      ele: Number(tag("ele") ?? 0),
+      ele: ele ?? 0,
       ...(hr ? { hr: Number(hr) } : {}),
     });
   }
