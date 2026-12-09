@@ -249,7 +249,7 @@ for (const runner of runners) {
 }
 
 const tiny = span < 600;
-const state = { t: 0, playing: false, speed: 60, view: tiny ? 'orbit' : 'chase', viewBeforeFinish: 'chase', finished: false, years: multi, frame: 0, last: 0, bearing: heading(0), zoom: 17.5, lag: 0, orbit: heading(0), from: null, blend: 1, manual: false, idle: 0, scrubbing: false };
+const state = { t: 0, playing: false, speed: 60, view: tiny ? 'orbit' : 'chase', viewBeforeFinish: 'chase', finished: false, years: multi, frame: 0, last: 0, bearing: heading(0), zoom: 17.5, orbit: heading(0), from: null, blend: 1, manual: false, idle: 0, scrubbing: false };
 const name = runner => state.years ? String(runner.year) : runner === you ? 'Now' : 'Past';
 
 const clock = s => {
@@ -345,62 +345,52 @@ function draw() {
   });
 }
 
+const youOnCourse = () => lngLatAt(smooth, 'd', you.distance);
+
 function cameraFor(dt, snap) {
   if (state.view === 'orbit') {
     state.orbit += dt * 5;
     const size = map.getContainer().clientHeight * .6;
-    return { center: middle, zoom: clamp(Math.log2(78271.5 * Math.cos(middle[1] * Math.PI / 180) * size / span), 10, 17), pitch: 52, bearing: state.orbit };
+    return { zoom: clamp(Math.log2(78271.5 * Math.cos(middle[1] * Math.PI / 180) * size / span) - .7, 10, 17), pitch: 52, bearing: state.orbit };
   }
   const rivals = ghosts.map(ghost => ghost.distance - you.distance).sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, 2);
   const wantedZoom = clamp(17.5 - Math.log2(1 + Math.abs(rivals.at(-1)) / 70), 13, 17.5);
-  const wantedLag = rivals.reduce((sum, lag) => sum + lag, 0) / rivals.length;
   const ease = rate => snap ? 1 : 1 - Math.exp(-dt * rate);
   const turn = shortestTurn(state.bearing, heading(you.distance)) * ease(1.2);
   state.zoom = mix(state.zoom, wantedZoom, ease(1.5));
-  state.lag = mix(state.lag, wantedLag, ease(2));
   state.bearing += snap ? turn : clamp(turn, -60 * dt, 60 * dt);
-  const ahead = lngLatAt(smooth, 'd', you.distance + 50), rival = lngLatAt(smooth, 'd', you.distance + state.lag);
-  return { center: [mix(ahead[0], rival[0], .35), mix(ahead[1], rival[1], .35)], zoom: state.zoom, pitch: 66, bearing: state.bearing };
+  return { zoom: state.zoom, pitch: 66, bearing: state.bearing };
 }
 
 function moveCamera(dt, snap) {
-  if (state.manual) return;
+  if (state.manual) return map.jumpTo({ center: youOnCourse() });
   let camera = cameraFor(dt, snap);
   if (state.from && state.blend < 1) {
     state.blend = Math.min(1, state.blend + dt / 1.8);
     const u = state.blend * state.blend * (3 - 2 * state.blend), a = state.from;
     camera = {
-      center: [mix(a.center[0], camera.center[0], u), mix(a.center[1], camera.center[1], u)],
       zoom: mix(a.zoom, camera.zoom, u),
       pitch: mix(a.pitch, camera.pitch, u),
       bearing: a.bearing + shortestTurn(a.bearing, camera.bearing) * u
     };
   }
-  map.jumpTo(camera);
+  map.jumpTo({ ...camera, center: youOnCourse() });
 }
 
-const gestures = [map.dragPan, map.dragRotate, map.scrollZoom, map.touchZoomRotate, map.touchPitch];
 const heldPointers = new Set();
 
 const showCameraLabel = () => $('camera').textContent = state.view === 'chase' ? 'Overview (C)' : 'Chase (C)';
 
 function setView(view) {
-  const c = map.getCenter();
-  state.from = { center: [c.lng, c.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+  state.from = { zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
   state.blend = 0;
   state.view = view;
   state.manual = false;
   clearTimeout(state.idle);
   if (view === 'orbit') state.orbit = map.getBearing();
   else state.bearing = heading(valueAt(course, 't', state.t, 'd'));
-  applyView();
-  requestTick();
-}
-
-function applyView() {
-  gestures.forEach(gesture => gesture.enable());
-  map.getCanvasContainer().style.cursor = 'grab';
   showCameraLabel();
+  requestTick();
 }
 
 function holdCamera() {
@@ -408,6 +398,17 @@ function holdCamera() {
   state.blend = 1;
   clearTimeout(state.idle);
   if (!heldPointers.size) state.idle = setTimeout(setView, 4000, state.view);
+}
+
+function rotateCamera(e) {
+  if (!heldPointers.has(e.pointerId)) return;
+  map.jumpTo({ bearing: map.getBearing() + e.movementX * .3, pitch: clamp(map.getPitch() - e.movementY * .3, 0, 75) });
+}
+
+function zoomCamera(e) {
+  e.preventDefault();
+  holdCamera();
+  map.jumpTo({ zoom: clamp(map.getZoom() - e.deltaY * (e.ctrlKey ? .02 : .003), 10, 18) });
 }
 
 function releasePointer(e) {
@@ -467,8 +468,7 @@ function toggle() {
 function seek(t) {
   setTime(t);
   draw();
-  if (state.view !== 'chase') return;
-  state.blend = 1;
+  if (state.view === 'chase') state.blend = 1;
   moveCamera(0, true);
 }
 
@@ -497,7 +497,9 @@ map.getCanvasContainer().addEventListener('pointerdown', e => {
   heldPointers.add(e.pointerId);
   holdCamera();
 });
-map.getCanvasContainer().addEventListener('wheel', holdCamera, { passive: true });
+map.getCanvasContainer().addEventListener('wheel', zoomCamera, { passive: false });
+map.getCanvasContainer().style.cursor = 'grab';
+addEventListener('pointermove', rotateCamera);
 addEventListener('pointerup', releasePointer);
 addEventListener('pointercancel', releasePointer);
 document.addEventListener('visibilitychange', () => {
@@ -517,7 +519,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); });
 
-applyView();
+showCameraLabel();
 showPlay();
 locate();
 relabel();
