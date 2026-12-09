@@ -46,3 +46,9 @@ test("page copy has no clipped sentences", async () => {
   const page = await readFile(new URL("../web/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(page.slice(page.indexOf("<body>"), page.indexOf("<script")), />[^<>]*\.\s*</);
 });
+
+test("the assistant prompt stops instead of guessing", async () => {
+  const prompt = await readFile(new URL("../web/llms.txt", import.meta.url), "utf8");
+  assert.match(prompt, /stop and tell me/);
+  assert.match(prompt, /heart_rate/);
+});
