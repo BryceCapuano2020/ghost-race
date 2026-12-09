@@ -2,14 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ghost race</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>u vs. u</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
 <style>
 :root{--now:#ff6b57;--gain:#19e6ff;--loss:#ff2f92;--glass:rgba(10,14,20,.74)}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body,#map{width:100%;height:100%;overflow:hidden}
+body{touch-action:none;overscroll-behavior:none}
+#overlay{display:contents}
 body{font:14px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;background:#0a0e14;font-variant-numeric:tabular-nums}
 #map{position:absolute;inset:0}
 .panel{position:absolute;z-index:5;background:var(--glass);border:1px solid rgba(255,255,255,.12);border-radius:16px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 12px 40px rgba(0,0,0,.35)}
@@ -56,10 +58,59 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
 .dot.you span{color:#fff}
 .offline{display:grid;place-items:center;height:100%}
 [hidden]{display:none!important}
+@media (pointer:coarse){
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+}
+@media (max-width:600px),(max-height:500px) and (pointer:coarse){
+#overlay{position:fixed;inset:0;z-index:5;gap:8px;pointer-events:none;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--credits)) max(8px,env(safe-area-inset-left))}
+#overlay>.panel{position:static;transform:none;pointer-events:auto}
+button{min-width:44px;min-height:40px;padding:8px 10px}
+#hud{padding:8px 4px;justify-content:center}
+#hud>div{flex:1;min-width:0}
+.label{font-size:10px;letter-spacing:.1em}
+.big{font-size:30px}
+#gap.long{font-size:24px;line-height:34.5px}
+#overlay>.table{align-self:start;justify-self:start;padding:8px 10px;gap:4px}
+.value{font-size:17px}
+#overlay>.card{padding:8px 20px}
+#margin{font-size:48px}
+#bottom{padding:8px 10px}
+#elevation{margin:0 6px 6px}
+#controls{gap:4px}
+#play{width:44px;height:44px;flex:none}
+#scrub{height:40px;min-width:0;margin:0 8px}
+#key i{width:36px}
+.maplibregl-ctrl-bottom-right{margin:0 env(safe-area-inset-right) env(safe-area-inset-bottom) 0}
+.maplibregl-ctrl-attrib{font-size:9px}
+}
+@media (max-width:600px){
+#overlay{--credits:42px;display:flex;flex-direction:column}
+#overlay>.card{align-self:center}
+#bottom{margin-top:auto}
+#overlay>#toggles{order:1;flex-flow:row wrap;justify-content:center;padding:4px}
+#elevation{height:52px}
+#controls{flex-wrap:wrap}
+#key{margin-left:auto}
+#scrub{order:1;flex-basis:100%}
+}
+@media (min-width:601px) and (max-height:500px) and (pointer:coarse){
+#overlay{--credits:26px;display:grid;grid-template:"hud . toggles" auto "table margin toggles" auto ". . toggles" 1fr "bottom bottom toggles" auto/auto 1fr auto}
+#hud{grid-area:hud;width:300px}
+#overlay>.table{grid-area:table;align-self:start}
+#overlay>#finish{grid-area:margin;justify-self:end;align-self:start}
+#overlay>#toggles{grid-area:toggles;align-self:start;gap:2px;padding:4px}
+#bottom{grid-area:bottom}
+#elevation{height:28px;margin-bottom:4px}
+#hud{padding:6px 4px}
+.big{font-size:26px}
+#gap.long{font-size:22px;line-height:30px}
+.value{font-size:15px}
+}
 </style>
 </head>
 <body>
 <div id="map"></div>
+<div id="overlay">
 <div id="hud" class="panel">
   <div><div class="label">Gap</div><div class="big" id="gap"></div><div class="label sub" id="side"></div></div>
   <div><div class="label">Time</div><div class="big" id="time"></div></div>
@@ -72,6 +123,7 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
   <button id="showPace">Pace</button>
   <button id="showYears">Years</button>
   <button id="showHr">Heart rate</button>
+  <button id="newRace">New race</button>
 </div>
 <div id="finish" class="panel card" hidden><div class="label">Final margin</div><div id="margin"></div><div class="label" id="marginSide"></div></div>
 <div id="standings" class="panel card table" hidden></div>
@@ -84,12 +136,13 @@ button.on{background:rgba(255,255,255,.92);color:#0a0e14}
     <div id="key" class="label">Lost<i></i>Gained</div>
   </div>
 </div>
+</div>
 <script>
 const race = /*RACE*/null;
 const metresPerMile = 1609.344;
 
 if (!window.maplibregl) {
-  document.body.innerHTML = '<p class="offline">Map did not load. Check the connection and reload.</p>';
+  document.body.innerHTML = '<p class="offline">The map did not load, check your connection and reload</p>';
   throw new Error('MapLibre is missing');
 }
 
@@ -318,10 +371,26 @@ function buildStats() {
   showPanels();
 }
 
+const phoneLayout = matchMedia('(max-width:600px),(max-height:500px) and (pointer:coarse)');
+const stackedLayout = matchMedia('(max-width:600px)');
+const bottomOf = id => $(id).hidden ? 0 : $(id).getBoundingClientRect().bottom;
+const topPanels = ['hud', 'stats', 'finish', 'standings'];
+
+function padMap() {
+  const open = phoneLayout.matches;
+  map.setPadding({
+    top: open && stackedLayout.matches ? Math.max(...topPanels.map(bottomOf)) : 0,
+    bottom: open ? innerHeight - $('bottom').getBoundingClientRect().top : 0,
+    left: 0,
+    right: 0
+  });
+}
+
 function showPanels() {
   $('stats').hidden = !columns.length || (multi && state.finished);
   $('finish').hidden = multi || !state.finished;
   $('standings').hidden = !multi || !state.finished;
+  padMap();
 }
 
 function showFinish() {
@@ -358,7 +427,7 @@ const youOnCourse = () => lngLatAt(smooth, 'd', you.distance);
 function cameraFor(dt, snap) {
   if (state.view === 'orbit') {
     state.orbit += dt * 5;
-    const size = map.getContainer().clientHeight * .6;
+    const size = Math.min(map.getContainer().clientWidth, map.getContainer().clientHeight) * .6;
     return { zoom: clamp(Math.log2(78271.5 * Math.cos(middle[1] * Math.PI / 180) * size / span) - .7, 10, 17), pitch: 52, bearing: state.orbit };
   }
   const rivals = ghosts.map(ghost => ghost.distance - you.distance).sort((a, b) => Math.abs(a) - Math.abs(b)).slice(0, 2);
@@ -385,9 +454,10 @@ function moveCamera(dt, snap) {
   map.jumpTo({ ...camera, center: youOnCourse() });
 }
 
-const heldPointers = new Set();
+const heldPointers = new Map();
+const keyHint = matchMedia('(pointer:coarse)').matches ? '' : ' (C)';
 
-const showCameraLabel = () => $('camera').textContent = state.view === 'chase' ? 'Overview (C)' : 'Chase (C)';
+const showCameraLabel = () => $('camera').textContent = (state.view === 'chase' ? 'Overview' : 'Chase') + keyHint;
 
 function setView(view) {
   state.from = { zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
@@ -408,15 +478,27 @@ function holdCamera() {
   if (!heldPointers.size) state.idle = setTimeout(setView, 4000, state.view);
 }
 
-function rotateCamera(e) {
-  if (!heldPointers.has(e.pointerId)) return;
-  map.jumpTo({ bearing: map.getBearing() + e.movementX * .3, pitch: clamp(map.getPitch() - e.movementY * .3, 0, 75) });
+const zoomBy = levels => map.jumpTo({ zoom: clamp(map.getZoom() + levels, 10, 18) });
+const pointerOf = e => ({ x: e.clientX, y: e.clientY });
+const pinchSpread = () => {
+  const [a, b] = heldPointers.values();
+  return Math.hypot(a.x - b.x, a.y - b.y);
+};
+
+function dragCamera(e) {
+  const from = heldPointers.get(e.pointerId);
+  if (!from) return;
+  const spreadBefore = heldPointers.size === 2 && pinchSpread();
+  const to = pointerOf(e);
+  heldPointers.set(e.pointerId, to);
+  if (heldPointers.size === 1) map.jumpTo({ bearing: map.getBearing() + (to.x - from.x) * .3, pitch: clamp(map.getPitch() - (to.y - from.y) * .3, 0, 75) });
+  else if (spreadBefore) zoomBy(Math.log2(pinchSpread() / spreadBefore || 1));
 }
 
 function zoomCamera(e) {
   e.preventDefault();
   holdCamera();
-  map.jumpTo({ zoom: clamp(map.getZoom() - e.deltaY * (e.ctrlKey ? .02 : .003), 10, 18) });
+  zoomBy(-e.deltaY * (e.ctrlKey ? .02 : .003));
 }
 
 function releasePointer(e) {
@@ -442,7 +524,7 @@ function setTime(t) {
 }
 
 function showPlay() {
-  $('play').textContent = state.finished ? '↻' : state.playing ? '❚❚' : '▶';
+  $('play').textContent = state.finished ? '↻' : state.playing ? '❚❚' : '\u25B6\uFE0E';
 }
 
 const needsFrames = () => state.playing || state.blend < 1 || (state.view === 'orbit' && !state.manual);
@@ -490,24 +572,27 @@ function relabel() {
 }
 
 const onToggle = (id, then) => $(id).onclick = () => then($(id).classList.toggle('on'));
-onToggle('showElevation', on => $('elevation').hidden = !on);
+onToggle('showElevation', on => { $('elevation').hidden = !on; padMap(); });
+addEventListener('resize', padMap);
 onToggle('showPace', relabel);
 onToggle('showHr', relabel);
 onToggle('showYears', on => { state.years = on; relabel(); });
 $('showHr').hidden = !hasHr;
 $('showYears').hidden = multi;
+$('newRace').hidden = parent === window;
+$('newRace').onclick = () => parent.postMessage('new-race', '*');
 $('camera').onclick = () => setView(state.view === 'chase' ? 'orbit' : 'chase');
 $('play').onclick = toggle;
 $('scrub').max = Math.ceil(endT * 10) / 10;
 $('scrub').oninput = e => seek(Number(e.target.value));
 $('scrub').onpointerdown = () => state.scrubbing = true;
 map.getCanvasContainer().addEventListener('pointerdown', e => {
-  heldPointers.add(e.pointerId);
+  heldPointers.set(e.pointerId, pointerOf(e));
   holdCamera();
 });
 map.getCanvasContainer().addEventListener('wheel', zoomCamera, { passive: false });
 map.getCanvasContainer().style.cursor = 'grab';
-addEventListener('pointermove', rotateCamera);
+addEventListener('pointermove', dragCamera);
 addEventListener('pointerup', releasePointer);
 addEventListener('pointercancel', releasePointer);
 document.addEventListener('visibilitychange', () => {
