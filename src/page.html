@@ -125,7 +125,7 @@ button{min-width:44px;min-height:40px;padding:8px 10px}
   <button id="showHr">Heart rate</button>
   <button id="newRace">New race</button>
 </div>
-<div id="finish" class="panel card" hidden><div class="label">Final margin</div><div id="margin"></div><div class="label" id="marginSide"></div></div>
+<div id="finish" class="panel card" hidden><div id="margin"></div><div class="label" id="marginSide"></div></div>
 <div id="standings" class="panel card table" hidden></div>
 <div id="bottom" class="panel">
   <div id="elevation"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="area" fill="rgba(255,255,255,.16)"/><path id="ridge" fill="none" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
@@ -142,7 +142,7 @@ const race = /*RACE*/null;
 const metresPerMile = 1609.344;
 
 if (!window.maplibregl) {
-  document.body.innerHTML = '<p class="offline">The map did not load, check your connection and reload</p>';
+  document.body.innerHTML = '<p class="offline">Map offline</p>';
   throw new Error('MapLibre is missing');
 }
 
@@ -395,7 +395,7 @@ function showPanels() {
 
 function showFinish() {
   if (!multi) return showGap('margin', 'marginSide', fastest.gaps.at(-1).s);
-  $('standings').innerHTML = '<div class="label">Final standings</div>' + row(['<span></span>', '<span></span>', '<span class="label">Time</span>', '<span class="label">Gap</span>'])
+  $('standings').innerHTML = row(['<span></span>', '<span></span>', '<span class="label">Time</span>', '<span class="label">Gap</span>'])
     + inRaceOrder().map((runner, i) => {
       const gap = runner === you ? { text: '', trend: '' } : signedGap(runner.gaps.at(-1).s);
       return row([`<span class="label">${i + 1}</span>`, who(runner), `<span class="value">${clock(finishTime(runner))}</span>`, `<span class="value ${gap.trend}">${gap.text}</span>`]);

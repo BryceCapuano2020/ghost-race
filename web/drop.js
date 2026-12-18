@@ -11,7 +11,7 @@ function parseNamed({ name, text }) {
 }
 
 export function raceFiles(files, template) {
-  if (files.length < 2) throw new Error("Drop 2 or more GPX files.");
+  if (files.length < 2) throw new Error("Need 2+ GPX files");
   const newestFirst = files.map(parseNamed).sort((a, b) => b.run.started - a.run.started);
   const { race, skipped } = buildRace(newestFirst.map((file) => file.run));
   const named = skipped.map(({ index, reason }) => `${newestFirst[index].name}: ${reason}`);
